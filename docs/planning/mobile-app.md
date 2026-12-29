@@ -1,6 +1,6 @@
 <!-- docs/planning/mobile-app.md
      Plan for the Android app: its structure and build order, and how it is released and updated through GitHub Releases.
-     The release and update design is adapted from dev-arctik/hundi; the open questions at the end block the first public release, not development. -->
+     The release and update design is adapted from dev-arctik/hundi; the open questions at the end were still open at the first public release, and none blocks development. -->
 
 # Feature: Android app, released and updated through GitHub
 
@@ -81,12 +81,13 @@ Two constraints shaped the phone side:
 
 ### Current state
 
-The app on the `feat/mobile-app` branch is functionally complete for a first test build, with package id `com.acharyasongs.app`.
-The first public version is 0.2.0, `versionCode` 3.
-No release has been made.
+The app is on `main`, with package id `com.acharyasongs.app`.
+Version 0.2.0, `versionCode` 3, was [released publicly](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.2.0) on 2026-12-29, signed with the app's own key and without translations.
+The public download was installed on an emulator, played a song, and its update check works against the real repo.
+It has not been tried on a real phone.
 The owner created the signing key on 2026-12-29; it is kept outside the repo and backed up by the owner.
 
-It was tested on an emulator with a release-mode APK signed by the debug key, and not yet on a real phone:
+Before the release, a release-mode APK signed by the debug key was tested on an emulator:
 
 - It opens in about half a second.
 - Reading, search and pictures work in airplane mode, and playing a recording offline says "Couldn't load".
@@ -109,7 +110,7 @@ It replaces the earlier proposal to load covers from the public repo's GitHub Pa
 | Painted covers, resized from 768px to 640px (about 31 MB, from 118 MB) | Inside the APK |
 | Recordings | Always streamed |
 
-The arm64 release APK measured 69 MB with the translations inside (Hundi's, without content, is 57 MB).
+The released arm64 APK is 65 MB (Hundi's, without content, is 57 MB).
 
 How it works:
 
@@ -264,7 +265,7 @@ Registration needs the signing key, which is one more reason never to lose it.
 
 ## Open questions
 
-These block the first public release, not development.
+These were still open at the first public release, and none blocks development.
 
 - [ ] **Permission for the translations.** It is needed only to add translations, so it does not block the first release ([overview §4](../overview.md#4-corpus-provenance-and-licensing)).
 - [ ] **Audio hosting.** Every recording is hotlinked from other people's hosts ([overview OPEN #5](../overview.md#5-open-questions)).

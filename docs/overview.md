@@ -17,7 +17,7 @@ All six build-brief phases are done, plus a polish pass (singer and acarya biogr
 The repo is public on GitHub (`dev-arctik/acharyasongs`), and all work and releases happen there; `pnpm extract` produces the full corpus in `packages/corpus/data/`, `pnpm typecheck` is clean, and `packages/core` has 272 passing tests (20 files) and `packages/tokens` has 8.
 What remains is mostly decisions: licensing, audio hosting, content scope and corpus distribution (§5, §6).
 Beyond those there are the open parsing follow-ups under OPEN #1.
-The Android app in `apps/mobile` is functionally complete for a first test build, tested on an emulator only, and not yet released.
+The Android app in `apps/mobile` had its first public release, 0.2.0, on 2026-12-29, and has been tested on an emulator only.
 Its public build carries the original lyrics without English translations (§4).
 The code both apps share is now in `packages/client` and `packages/tokens`, and the repo has an MIT `LICENSE` and a `CONTRIBUTING.md`.
 The Android app will be open source on GitHub, never on the Play Store, and updated from GitHub Releases ([plan](planning/mobile-app.md)).
@@ -39,7 +39,7 @@ pnpm monorepo, `pnpm@9.12.0`, workspaces `apps/*` and `packages/*` (`pnpm-worksp
 | `packages/tokens` | Palette, colour roles, type scale, corner sizes and spacing as TypeScript in hex, for React Native | Complete; a test fails if it and `apps/web/src/styles/tokens.css` drift apart |
 | `packages/corpus` | Extract script, painted covers, singer portraits (`singers/`) and theme art (`art/`); writes `data/` | `extract.ts` is complete; it publishes the covers, portraits and theme art into `data/` beside the JSON and writes `covers.json`; it also writes `data-lyrics-only/` for the public app. `singers.ts` and `acaryas.ts` hold the researched biographies and photo credits that are merged in at extract time |
 | `apps/web` | React 19 + Vite + Tailwind v4 + React Router 7 | A working app: 15 routes plus a not-found catch-all (`apps/web/src/App.tsx:70-85`), a persistent player, listener state, `/ui-kit`. Component folders follow the kit (`actions`, `communication`, `containment`, `navigation`, `selection`, ...), with `features/` for player, reader, search, shared, song and verse, and the web adapters in `src/platform/` (`webAudio.ts`, `webNowPlaying.ts`, `webStorage.ts`) |
-| `apps/mobile` | Android app: Expo React Native, released through GitHub | Functionally complete for a first test build: Home, Songs, Search and Library tabs, the player and queue, and update checks. Its public build has no translations. How to run and release it is in `apps/mobile/README.md`; see also [the plan](planning/mobile-app.md) |
+| `apps/mobile` | Android app: Expo React Native, released through GitHub | Released as 0.2.0: Home, Songs, Search and Library tabs, the player and queue, and update checks. Its public build has no translations. How to run and release it is in `apps/mobile/README.md`; see also [the plan](planning/mobile-app.md) |
 
 Tooling, as pinned in the package files: pnpm 9.12.0 (`package.json:6`), react-router `^7.18.7`, vite `^6.4.6`, tailwindcss `^4.3.3` (`apps/web/package.json`), vitest `^4.1.12` (`packages/core/package.json`).
 The kit-convention check is `pnpm lint:kit` (`package.json:13`, which runs the web skill's `scripts/audit.sh` over `apps/web/src` and `packages/client/src`); it was renamed from `audit` so it no longer shadows `pnpm audit`.
@@ -542,7 +542,7 @@ The web app is feature-complete, so the remaining work is decisions and follow-u
 5. **Parsing follow-ups (OPEN #1).** The dropped songbook refrains, the Prabhupada lecture transcripts shown as verse 1, the `1-abhinna-madana` cut-off and the duplicate "(7)" in `sri-gurv-astaka-9`.
    Each needs the owner's approval of the rule before it is changed.
    The public Android app removes English found in verse text, so the lecture transcripts do not show there.
-6. **The Android app.** Test it on a real phone, then make the first release, which does not wait on translation permission. Bundling everything but the recordings in the APK awaits the owner's confirmation.
+6. **The Android app.** Version 0.2.0 is [released](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.2.0) and still needs a test on a real phone. Bundling everything but the recordings in the APK awaits the owner's confirmation.
    Structure, build order, signing, releases and in-app updates are in [planning/mobile-app.md](planning/mobile-app.md).
 7. **SSR and discoverability,** only if the app goes public (see "Why not Next.js").
 

@@ -7,6 +7,12 @@ Inspired by [Vaishnava Songs](https://vsnectar.web.app), with thanks to everyone
 It is a listening app built around the fact that one song has many voices. Follow the singers you love and their
 recordings come first — and shuffle leans toward the songs they actually sing.
 
+## Get the Android app
+
+Download the APK from the [latest release](https://github.com/dev-arctik/acharyasongs/releases/latest) on your phone and open it. Android asks you to allow installs from your browser the first time. The app tells you when a new version is out.
+
+It carries the original lyrics without the English translations, which belong to their translators.
+
 ## Layout
 
 | Path | What |
