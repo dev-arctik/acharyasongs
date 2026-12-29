@@ -67,7 +67,7 @@ Both apps hide the 9 of 19 songbooks for which the source has no text (`booksWit
 
 ### Screen design
 
-The phone app on `feat/spotify-style` is designed after Spotify, and this design is not merged or released.
+The phone app is designed after Spotify, a design first released in 0.3.0.
 
 - Page headers, the player and the lyrics take a dark colour from each song's cover (`cover-colors.json`, `packages/client/src/data/covers.ts`); page headers stay plain in day mode.
 - A mini player rests on the tab bar and opens the full player, which holds the controls and, below them, a lyrics card, the other voices and a card about the singer.
@@ -95,13 +95,14 @@ Two constraints shaped the phone side:
 ### Current state
 
 The app is on `main`, with package id `com.acharyasongs.app`.
-Version 0.2.0, `versionCode` 3, was [released publicly](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.2.0) on 2026-12-29, signed with the app's own key and without translations.
-The public download was installed on an emulator, played a song, and its update check works against the real repo.
-It has not been tried on a real phone.
-The redesign, playlists, prayers and ready-made lists came after 0.2.0 and are not in any release.
+Version 0.3.0, `versionCode` 4, was [released publicly](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.3.0) on 2026-12-29, signed with the app's own key and without translations.
+It contains the Spotify-style redesign, listener playlists, prayers and slokas, the ready-made lists, borrowed recordings and grouped search.
+The first public release was 0.2.0, `versionCode` 3, on the same day.
+The first release's public download was installed on an emulator, played a song, and its update check works against the real repo.
+The app has been tested on an emulator only, not yet on a real phone.
 The owner created the signing key on 2026-12-29; it is kept outside the repo and backed up by the owner.
 
-Before the release, a release-mode APK signed by the debug key was tested on an emulator:
+Before the first release, a release-mode APK signed by the debug key was tested on an emulator:
 
 - It opens in about half a second.
 - Reading, search and pictures work in airplane mode, and playing a recording offline says "Couldn't load".
@@ -124,7 +125,7 @@ It replaces the earlier proposal to load covers from the public repo's GitHub Pa
 | Painted covers, resized from 768px to 640px (about 31 MB, from 118 MB) | Inside the APK |
 | Recordings | Always streamed |
 
-The released arm64 APK is 65 MB (Hundi's, without content, is 57 MB).
+The first release's arm64 APK was 65 MB (Hundi's, without content, is 57 MB).
 
 How it works:
 
