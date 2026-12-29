@@ -11,6 +11,7 @@ export * from "./recordings.js";
 export * from "./releases.js";
 export * from "./queue.js";
 export * from "./neighbours.js";
+export * from "./playerStop.js";
 export * from "./artwork.js";
 export * from "./text.js";
 export * from "./themes.js";

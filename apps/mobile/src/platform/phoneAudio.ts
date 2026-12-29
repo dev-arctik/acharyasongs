@@ -6,7 +6,7 @@
 import { createAudioPlaylist, setAudioModeAsync, type AudioPlaylist, type AudioPlaylistStatus } from "expo-audio";
 
 import type { AudioEngine, AudioEngineEvents, NowPlayingActions, NowPlayingControls, NowPlayingTrack } from "@acharyasongs/client";
-import { readLanding, SONG_POSITION } from "@acharyasongs/core";
+import { answerStop, isStopped, readLanding, SONG_POSITION } from "@acharyasongs/core";
 
 import { artworkFile } from "./artworkFile";
 
@@ -24,8 +24,10 @@ void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, 
 let playlist: AudioPlaylist | null = null;
 let events: AudioEngineEvents | null = null;
 let loadedUrl: string | null = null;
-/** The native player cannot be restarted from here after an error, so the next load or play replaces it. */
+/** The native player cannot be restarted from here after an error or a stop, so the next load or play replaces it. */
 let broken = false;
+/** Whether this song has already been started again after a stop nobody asked for. */
+let restarted = false;
 
 let positionSec = 0;
 let durationSec: number | null = null;
@@ -47,7 +49,7 @@ function reset(url: string | null) {
   loadedUrl = url;
   positionSec = 0;
   durationSec = null;
-  wantsPlay = sounding = finished = away = false;
+  wantsPlay = sounding = finished = away = restarted = false;
 }
 
 /** With nothing to go to, the clip after the song is removed, so the system hides its Next button. */
@@ -99,6 +101,32 @@ function onLeftSong(index: number) {
   else actions?.previous();
 }
 
+/** Starts playing, on a new player if the old one can no longer play. */
+function startPlaying(url: string) {
+  if (broken) {
+    replacePlaylist(url);
+    // The network may have dropped halfway through a long kirtan, so it carries on from there.
+    if (positionSec > 0) void playlist?.seekTo(positionSec);
+  }
+  returnToSong();
+  if (finished) void playlist?.seekTo(0);
+  finished = false;
+  wantsPlay = true;
+  playlist?.play();
+}
+
+function onStopped(url: string) {
+  broken = true;
+  if (answerStop(wantsPlay && !sounding, restarted) === "restart") {
+    restarted = true;
+    startPlaying(url);
+    return;
+  }
+  const wasActive = wantsPlay || sounding;
+  sounding = wantsPlay = false;
+  if (wasActive) events?.onPaused();
+}
+
 function onStatus(source: AudioPlaylist, status: AudioPlaylistStatus & { error?: unknown }) {
   if (source !== playlist || !loadedUrl) return;
   if (status.error) {
@@ -114,6 +142,10 @@ function onStatus(source: AudioPlaylist, status: AudioPlaylistStatus & { error?:
   }
   // Read live rather than from the event, which may have been sent before the last load and describe the previous song.
   const now = source.currentStatus;
+  if (isStopped(now)) {
+    onStopped(loadedUrl);
+    return;
+  }
   if (now.currentIndex !== SONG_POSITION) {
     if (!away) onLeftSong(now.currentIndex);
     return;
@@ -132,7 +164,7 @@ function onStatus(source: AudioPlaylist, status: AudioPlaylistStatus & { error?:
   const soundingNow = now.playing && !now.isBuffering;
   if (soundingNow && !sounding) {
     sounding = wantsPlay = true;
-    finished = false;
+    finished = restarted = false;
     positionSec = now.currentTime;
     events?.onPlaying();
   } else if (!soundingNow && sounding) {
@@ -191,16 +223,8 @@ export const phoneAudio: AudioEngine = {
   },
   play: async () => {
     if (!playlist || !loadedUrl) return;
-    if (broken) {
-      replacePlaylist(loadedUrl);
-      // The network may have dropped halfway through a long kirtan, so it carries on from there.
-      if (positionSec > 0) void playlist.seekTo(positionSec);
-    }
-    returnToSong();
-    if (finished) void playlist.seekTo(0);
-    finished = false;
-    wantsPlay = true;
-    playlist.play();
+    restarted = false;
+    startPlaying(loadedUrl);
   },
   pause: () => {
     wantsPlay = false;
