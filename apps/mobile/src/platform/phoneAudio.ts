@@ -26,8 +26,10 @@ let events: AudioEngineEvents | null = null;
 let loadedUrl: string | null = null;
 /** The native player cannot be restarted from here after an error or a stop, so the next load or play replaces it. */
 let broken = false;
-/** Whether this song has already been started again after a stop nobody asked for. */
+/** Whether this play has already been started again after a stop nobody asked for. */
 let restarted = false;
+/** When the sound last began, by the wall clock. */
+let soundingSinceMs = 0;
 
 let positionSec = 0;
 let durationSec: number | null = null;
@@ -117,8 +119,11 @@ function startPlaying(url: string) {
 
 function onStopped(url: string) {
   broken = true;
-  if (answerStop(wantsPlay && !sounding, restarted) === "restart") {
+  const heardForSec = sounding ? (Date.now() - soundingSinceMs) / 1000 : null;
+  if (answerStop({ wantsPlay, heardForSec, restarted }) === "restart") {
     restarted = true;
+    if (sounding) events?.onWaiting();
+    sounding = false;
     startPlaying(url);
     return;
   }
@@ -164,7 +169,8 @@ function onStatus(source: AudioPlaylist, status: AudioPlaylistStatus & { error?:
   const soundingNow = now.playing && !now.isBuffering;
   if (soundingNow && !sounding) {
     sounding = wantsPlay = true;
-    finished = restarted = false;
+    finished = false;
+    soundingSinceMs = Date.now();
     positionSec = now.currentTime;
     events?.onPlaying();
   } else if (!soundingNow && sounding) {

@@ -5,10 +5,23 @@
 /** Neither ready nor on its way to being ready. A player that reached the end of its list still counts as loaded. */
 export const isStopped = (player: { isLoaded: boolean; isBuffering: boolean }): boolean => !player.isLoaded && !player.isBuffering;
 
+/** Android's own stops arrive within about a second of the player appearing. This leaves room for a slower phone. */
+const SETTLED_SEC = 3;
+
+export interface PlayAtStop {
+  /** Whether the listener wants sound now, heard yet or not. */
+  wantsPlay: boolean;
+  /** How long the song has been heard since it started or resumed; null while it is still loading. */
+  heardForSec: number | null;
+  /** Whether this play has already been started again once. */
+  restarted: boolean;
+}
+
 /**
- * A stop while the listener is still waiting for sound is not something they asked for, so the song starts again.
- * Only once: a second stop in a row is obeyed, and so is any stop while the song can be heard.
+ * A stop before the song has got going is not something the listener asked for, so it starts again.
+ * Only once: a second stop is obeyed, and so is any stop later in the song.
  */
-export function answerStop(waitingForSound: boolean, alreadyRestarted: boolean): "restart" | "pause" {
-  return waitingForSound && !alreadyRestarted ? "restart" : "pause";
+export function answerStop({ wantsPlay, heardForSec, restarted }: PlayAtStop): "restart" | "pause" {
+  const settled = heardForSec !== null && heardForSec >= SETTLED_SEC;
+  return wantsPlay && !settled && !restarted ? "restart" : "pause";
 }
