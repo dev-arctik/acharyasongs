@@ -66,7 +66,8 @@ function CoverArt({ id, label, photoUrl, theme, kind = "song", shape = "square",
   // that person, and these are living devotees and revered acaryas whose real images are
   // venerated; a plausible wrong face is worse than an honest letter.
   const showPhoto = Boolean(photoUrl) && !artFailed;
-  const showLandscape = !isPerson && !artFailed;
+  // Only for a song with no cover of its own: shown beneath a cover that was still loading, it looked like the wrong picture.
+  const showLandscape = !isPerson && !artFailed && (cover === null || coverFailed);
 
   // audit-ignore: computed per id, so it cannot be a token — 1,392 songs would need 1,392 of
   // them. The hues are a fixed, curated set. A person gets a flatter, darker disc because a
@@ -122,7 +123,7 @@ function CoverArt({ id, label, photoUrl, theme, kind = "song", shape = "square",
         />
       )}
 
-      {/* The painted cover sits over the theme art, so a slow or failed cover still shows a picture underneath. */}
+      {/* The gradient shows until the cover arrives; if it fails, the theme art takes its place. */}
       {cover && !coverFailed && (
         <img
           src={cover}

@@ -4,7 +4,7 @@
 // A rejected promise is evicted so a retry can actually retry.
 
 import {
-  loadFullTextIndex, loadMetadataIndex, type Book, type Composer, type LyricsIndex, type Performer, type SerializedIndex, type Song,
+  loadFullTextIndex, loadMetadataIndex, type Book, type Collection, type Composer, type LyricsIndex, type Performer, type SerializedIndex, type Song,
   type SongIndex, type SongSummary,
 } from "@acharyasongs/core";
 
@@ -69,6 +69,7 @@ export class CorpusError extends Error {
 /* Eager — needed by every session. */
 export const loadIndex = (): Promise<SongSummary[]> => load("index.json");
 export const loadBooks = (): Promise<Book[]> => load("books.json");
+export const loadCollections = (): Promise<Collection[]> => load("collections.json");
 export const loadPerformers = (): Promise<Performer[]> => load("performers.json");
 export const loadComposers = (): Promise<Composer[]> => load("composers.json");
 
@@ -93,5 +94,12 @@ export const loadLyricsSearch = (): Promise<LyricsIndex> =>
     throw err;
   }));
 
-/** Slugs of the songs that have a painted cover (see covers.ts). */
-export const loadCoverSlugs = (): Promise<string[]> => load("covers.json");
+/** The painted cover each song has, by slug: usually its own, sometimes that of the same song in another book (see covers.ts). */
+export const loadCoverMap = (): Promise<Record<string, string>> => load("covers.json");
+
+/** Page colours picked from the pictures (packages/corpus/scripts/cover-colors.py), by song and by theme. */
+export interface CoverColors {
+  covers: Record<string, string>;
+  themes: Record<string, string>;
+}
+export const loadCoverColors = (): Promise<CoverColors> => load("cover-colors.json");

@@ -98,7 +98,7 @@ function SongRoute() {
                   {data.composerName}
                 </Link>
               ) : (
-                "Composer unknown"
+                (data.reference ?? "Composer unknown")
               )}
               {data.recordings.length > 0 && ` · ${countOf(data.recordings.length, "recording")}`}
               {data.translationMissing && " · lyrics only"}

@@ -47,7 +47,7 @@ function VerseList({ song, showTranslation, showGlossary }: Props) {
           <li key={`${row.n}-${i}`} id={`verse-${row.n}`} className="scroll-mt-24">
             <div className="flex gap-3">
               <span aria-hidden="true" className="w-6 shrink-0 pt-1 text-caption text-muted">
-                {row.verse.numbered ? row.n : ""}
+                {row.verse.numbered ? (row.verse.ref ?? row.n) : ""}
               </span>
               <div className="min-w-0 flex-1">
                 <p

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildFullTextIndex, buildMetadataIndex, loadFullTextIndex, loadMetadataIndex, matchingTokens, searchFullTextSummaries,
+  buildFullTextIndex, buildMetadataIndex, groupResults, loadFullTextIndex, loadMetadataIndex, matchingTokens, searchFullTextSummaries,
   searchSongSummaries, searchSongs,
 } from "./search.js";
 import { songSummary } from "./test-fixtures.js";
@@ -23,7 +23,29 @@ const corpus: SongSummary[] = [
 const index = buildMetadataIndex(corpus);
 const bySlug = new Map(corpus.map((s) => [s.slug, s]));
 
+describe("groupResults", () => {
+  const hit = (slug: string, over: Partial<SongSummary> = {}) => songSummary({ slug, hasAudio: true, ...over });
+
+  it("puts what plays first, prayers apart, and songs with no recording last", () => {
+    const { songs, prayers, lyricsOnly } = groupResults([hit("silent", { hasAudio: false }), hit("unheard", { kind: "prayer", hasAudio: false }), hit("sung"), hit("kunti", { kind: "prayer" })]);
+    expect(songs.map((s) => s.slug)).toEqual(["sung"]);
+    expect(prayers.map((s) => s.slug)).toEqual(["kunti", "unheard"]);
+    expect(lyricsOnly.map((s) => s.slug)).toEqual(["silent"]);
+  });
+
+  it("shows a songbook's copy only when the song itself was not found", () => {
+    const copy = hit("copy", { recordedAs: "sung" });
+    expect(groupResults([copy, hit("sung")]).songs.map((s) => s.slug)).toEqual(["sung"]);
+    expect(groupResults([copy]).songs.map((s) => s.slug)).toEqual(["copy"]);
+  });
+});
+
 describe("searchSongs", () => {
+  it("finds a song by the name devotees use for it", () => {
+    const named = buildMetadataIndex([{ ...song("samsara", "Samsara Davanala", null), aliases: "Mangal Arati" }]);
+    expect(searchSongs(named, "mangal arati").map((h) => h.slug)).toEqual(["samsara"]);
+  });
+
   it("finds a diacritic title from an undiacritised query", () => {
     expect(searchSongs(index, "doyal nitai").map((h) => h.slug)).toContain("doyal-nitai-caitanya");
   });

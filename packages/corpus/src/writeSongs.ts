@@ -13,6 +13,9 @@ function summary(s: Song): SongSummary {
     title: s.title,
     composerName: s.composerName,
     bookName: s.book?.bookName ?? null,
+    kind: s.kind,
+    reference: s.reference,
+    recordedAs: s.recordedAs,
     incipit: (s.verses[0]?.text ?? "").split("\n")[0]?.trim() ?? "",
     hasAudio: s.hasAudio,
     recordingCount: s.recordings.length,
@@ -28,7 +31,8 @@ const searchable = (s: Song): SongText => ({
   translation: s.translation.map((t) => t.text).join("\n"),
 });
 
-export async function writeSongs(out: string, songs: readonly Song[]): Promise<void> {
+/** `aliases` are other names to find a song by, by slug. */
+export async function writeSongs(out: string, songs: readonly Song[], aliases: ReadonlyMap<string, string>): Promise<void> {
   const write = (name: string, value: unknown) => writeFile(join(out, name), JSON.stringify(value), "utf8");
   const index = songs.map(summary);
   await mkdir(join(out, "songs"), { recursive: true });
@@ -36,7 +40,7 @@ export async function writeSongs(out: string, songs: readonly Song[]): Promise<v
   // The metadata tier is small enough to load eagerly; the full-text tier is fetched only when a reader asks to search inside lyrics.
   await Promise.all([
     write("index.json", index),
-    write("search.json", buildMetadataIndex(index)),
+    write("search.json", buildMetadataIndex(index.map((s) => ({ ...s, aliases: aliases.get(s.slug) })))),
     write("search-fulltext.json", buildFullTextIndex(songs.map(searchable))),
     ...songs.map((s) => write(join("songs", `${s.slug}.json`), s)),
   ]);

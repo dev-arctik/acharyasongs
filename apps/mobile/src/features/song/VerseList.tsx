@@ -35,7 +35,7 @@ function VerseList({ song }: Props) {
       {/* Two rows can share a number, so the key adds the position. */}
       {paired.rows.map((row, i) => (
         <View key={`${row.n}-${i}`} style={styles.block}>
-          {row.verse.numbered && <AppText variant="caption" tone="muted">{row.n}</AppText>}
+          {row.verse.numbered && <AppText variant="caption" tone="muted">{row.verse.ref ?? row.n}</AppText>}
           <AppText selectable variant="verse" tone="verse-ink" serif scale={scale}>{row.verse.text}</AppText>
           {prefs.showGlossary && row.glossary && <AppText selectable variant="caption" tone="muted" scale={scale}>{row.glossary.text}</AppText>}
           {showTranslation && !paired.wholeSongTranslation && (

@@ -1,20 +1,15 @@
 // apps/mobile/src/features/player/ShuffleButton.tsx
-// Shuffles a set of songs, leaning toward the listener's singers, and opens the lyrics of the first one.
+// Shuffle, on or off. One switch for the whole app: it looks the same on every page and in the player, and stays as the listener left it.
 
-import type { QueueSource, SongSummary } from "@acharyasongs/core";
+import type { ColorValue } from "react-native";
 
-import Chip from "../../components/Chip";
-import { useLyricsShuffle } from "./useLyricsShuffle";
+import { usePlayer } from "@acharyasongs/client";
 
-interface Props {
-  songs: readonly SongSummary[];
-  source: QueueSource;
-}
+import IconButton from "../../components/IconButton";
 
-function ShuffleButton({ songs, source }: Props) {
-  const { shuffle, pending, ready } = useLyricsShuffle();
-  const busy = pending !== null || !ready;
-  return <Chip label={pending ? "Starting…" : "Shuffle"} selected={false} disabled={busy} onPress={() => void shuffle(songs, source)} />;
+function ShuffleButton({ color }: { color?: ColorValue }) {
+  const { queue, toggleShuffle } = usePlayer();
+  return <IconButton icon="shuffle" label={`Shuffle, ${queue.shuffled ? "on" : "off"}`} on={queue.shuffled} color={color} onPress={toggleShuffle} />;
 }
 
 export default ShuffleButton;

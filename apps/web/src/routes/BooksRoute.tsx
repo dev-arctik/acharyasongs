@@ -16,8 +16,7 @@ function BooksRoute() {
       <div className="px-4">
         <h1 className="text-hero text-ink">Songbooks</h1>
         <p className="mt-1 text-body text-muted">
-          The collected volumes of the acaryas. These are text only — the recordings live with the
-          standalone songs.
+          The collected volumes of the acaryas, in their own order. Songs with a recording can be played from the book.
         </p>
       </div>
 

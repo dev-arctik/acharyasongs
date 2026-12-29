@@ -12,7 +12,7 @@ pnpm is a local dev dependency, so call it through `./node_modules/.bin/pnpm` un
 
 | Command | What |
 |---|---|
-| `pnpm extract` | Rebuild the corpus into `packages/corpus/data/` (also copies covers, portraits and theme art, and writes `covers.json`) |
+| `pnpm extract` | Rebuild the corpus into `packages/corpus/data/` (also copies covers, portraits and theme art, and writes `covers.json` and `collections.json`) |
 | `pnpm dev` | Run the web app on port 5173 |
 | `pnpm --filter @acharyasongs/mobile android` | Build and run the Android app on a phone or emulator |
 | `scripts/release.sh --dry-run` | Build and check a release APK without publishing |
@@ -26,7 +26,7 @@ Run `typecheck`, `test` and `lint:kit` before every commit; all three must be cl
 
 | Path | What |
 |---|---|
-| `packages/core` | Every piece of logic, pure TS with tests, shared with the future mobile app |
+| `packages/core` | Every piece of logic, pure TS with tests, shared by the web and phone apps |
 | `packages/client` | The React layer both apps share: song loading, listener state, reading preferences, the player. No browser or phone APIs; those come in through adapters (`storage.ts`, `player/audioEngine.ts`) |
 | `packages/tokens` | Colours, type and spacing as data for the phone; a test fails if it differs from the web's `tokens.css` |
 | `packages/corpus` | The extract script; `data/` and `.cache/` are gitignored. `covers/`, `singers/` (portraits) and `art/` (one image per theme) are committed and published into `data/` |
@@ -56,14 +56,23 @@ How the app learns taste, all in `packages/core`:
 - **What reads them:**
   - `ordering.ts` picks a song's first voice and weights shuffle toward favoured singers (followed, plus the top 5 listened, with a 30% random discovery slice).
   - `similarity.ts` suggests similar singers.
-  - `explore.ts` drives the home page: moods, part of the day, quick shuffles, and "Because you listen to".
-- **Before changing weights:** re-check them against a simulated listener on the real corpus. Srila Prabhupada is the only voice on 188 of the 458 playable songs, and a rule that looks fine in unit tests can let him inflate into the favourites.
+  - `home.ts` decides the home page: shortcuts, shelves and quick shuffles. `explore.ts` finds "Because you listen to".
+- **Before changing weights:** re-check them against a simulated listener on the real corpus. Srila Prabhupada is the only voice on 188 of the 458 songs with their own recordings, and a rule that looks fine in unit tests can let him inflate into the favourites.
+
+## Songs, prayers and lists
+
+- `Song.kind` is `song`, `prayer` or `slokas`. Prayers and slokas come from scripture, and each verse carries its reference (`Verse.ref`, "SB 1.8.18").
+- `Song.recordedAs`: a songbook text with the same words as a recorded song borrows its recordings and cover. `sameWords.ts` finds the match, and singer totals leave borrowed ones out.
+- Anything the app picks by itself (shuffle, suggestions, home shelves) must pass `isMixable` in `collections.ts`, so no Gita chapter lands among bhajans and no song comes round twice.
+- `packages/corpus/src/collections.ts` holds the source's own lists (temple songs, ashtakams, pranama mantras). Do not invent moods or albums; listeners make their own playlists (`playlists.ts`).
+- On the phone a tap on a song plays it, and the three dots hold everything else. Search puts songs that play first. The phone design follows Spotify; its icons are drawn by `apps/mobile/scripts/draw-icons.py`.
 
 ## Painted song covers
 
-- `packages/corpus/covers/<slug>.jpg`: one per playable song, 768px square JPEG.
+- `packages/corpus/covers/<slug>.jpg`: one per song with its own recordings (458), 768px square JPEG. The prayers and Gita chapters have none yet.
   - Resize with `sips -Z 768 -s format jpeg -s formatOptions 78`.
-  - The extract copies covers into `data/covers/` and lists them in `covers.json`. `CoverArt` paints a cover over the song's theme art, so songs without one look as before.
+  - The extract copies covers into `data/covers/` and maps each song to its picture in `covers.json`. `CoverArt` shows theme art only for a song with no cover.
+  - After adding covers run `python3 packages/corpus/scripts/cover-colors.py` (needs Pillow): it picks each page's colour into `covers/colors.json`, which is committed.
 - `packages/corpus/covers/briefs/<slug>.txt` (gitignored): the prompt for each cover, written after reading the song's translation.
   - Sections: USE, MEANING, SUBJECT, COMPOSITION, MOOD/PALETTE, then the shared STYLE block.
   - Generated with the `codex-image-bridge` skill (1024x1024, 4–6 minutes each).

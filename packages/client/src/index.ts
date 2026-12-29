@@ -21,3 +21,6 @@ export * from "./player/buildQueue";
 export * from "./player/transport";
 export * from "./player/usePlayCollection";
 export * from "./player/useShuffle";
+export * from "./player/usePlaySong";
+export * from "./listener/useSavedSong";
+export * from "./browse/useCollection";

@@ -9,19 +9,27 @@ import { clock, SKIP_SECONDS, spoken, usePlayer, usePlayerProgress } from "@acha
 import { radius, space } from "@acharyasongs/tokens";
 
 import AppText from "../../components/AppText";
-import { useTheme } from "../../theme/useTheme";
+import { ON_COVER, ON_COVER_MUTED, useTheme } from "../../theme/useTheme";
 
-const THUMB = 16;
+const THUMB = 12;
 
-function SeekBar() {
+interface Props {
+  /** On a cover's colour the usual ink and track would not show. */
+  onCover?: boolean;
+}
+
+function SeekBar({ onCover = false }: Props) {
   const { colors } = useTheme();
+  const ink = onCover ? ON_COVER : colors.ink;
+  const track = onCover ? "rgba(255,255,255,0.25)" : colors["border-interactive"];
+  const time = onCover ? { color: ON_COVER_MUTED } : undefined;
   const { seek, skipBy } = usePlayer();
   const { positionSec, durationSec } = usePlayerProgress();
   const [width, setWidth] = useState(0);
   /** Where the finger is, in seconds; null when not dragging. */
   const [dragSec, setDragSec] = useState<number | null>(null);
 
-  if (!durationSec) return <AppText variant="caption" tone="muted" style={styles.unknown}>{clock(positionSec)}</AppText>;
+  if (!durationSec) return <AppText variant="caption" tone="muted" style={[styles.unknown, time]}>{clock(positionSec)}</AppText>;
 
   const shown = Math.min(dragSec ?? positionSec, durationSec);
   const x = (shown / durationSec) * width;
@@ -31,6 +39,7 @@ function SeekBar() {
     <View>
       <View
         accessible
+        hitSlop={space(2)}
         accessibilityRole="adjustable"
         accessibilityLabel="Position in the song"
         accessibilityValue={{ text: `${spoken(shown)} of ${spoken(durationSec)}` }}
@@ -49,21 +58,21 @@ function SeekBar() {
         style={styles.touch}
       >
         {/* The drawing ignores touches, so locationX is always measured from the bar itself. */}
-        <View pointerEvents="none" style={[styles.track, { backgroundColor: colors["surface-hover"] }]}>
-          <View style={[styles.track, { width: x, backgroundColor: colors.accent }]} />
+        <View pointerEvents="none" style={[styles.track, { backgroundColor: track }]}>
+          <View style={[styles.track, { width: x, backgroundColor: ink }]} />
         </View>
-        <View pointerEvents="none" style={[styles.thumb, { left: x - THUMB / 2, backgroundColor: colors.accent }]} />
+        <View pointerEvents="none" style={[styles.thumb, { left: x - THUMB / 2, backgroundColor: ink }]} />
       </View>
       <View style={styles.times}>
-        <AppText variant="caption" tone="muted">{clock(shown)}</AppText>
-        <AppText variant="caption" tone="muted">{`−${clock(durationSec - shown)}`}</AppText>
+        <AppText variant="caption" tone="muted" style={time}>{clock(shown)}</AppText>
+        <AppText variant="caption" tone="muted" style={time}>{`−${clock(durationSec - shown)}`}</AppText>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  touch: { height: space(12), justifyContent: "center" },
+  touch: { height: space(8), justifyContent: "center" },
   track: { height: 4, borderRadius: radius.pill },
   thumb: { position: "absolute", width: THUMB, height: THUMB, borderRadius: THUMB / 2 },
   times: { flexDirection: "row", justifyContent: "space-between" },

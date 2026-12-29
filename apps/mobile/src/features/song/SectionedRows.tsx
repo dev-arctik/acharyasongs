@@ -11,15 +11,23 @@ import AppText from "../../components/AppText";
 import PersonRow from "../people/PersonRow";
 import SongRow from "./SongRow";
 
-type Row = { kind: "song"; song: SongSummary; numbered?: boolean } | { kind: "singer"; singer: Performer } | { kind: "acarya"; acarya: Composer };
+type Row = { kind: "song"; song: SongSummary; options: SongRowOptions } | { kind: "singer"; singer: Performer } | { kind: "acarya"; acarya: Composer };
+
+interface SongRowOptions {
+  /** Keeps the songbook's own numbers in the titles, for a page that shows the book in order. */
+  numbered?: boolean;
+  /** Plays the tapped song within its list. */
+  onPlay?: (slug: string) => void;
+  playlistId?: string;
+}
 
 export interface RowSection {
+  /** "" for a list that needs no heading. */
   title: string;
   data: Row[];
 }
 
-/** `numbered` keeps the songbook's own numbers in the titles, for a page that shows the book in order. */
-export const songRows = (songs: readonly SongSummary[], { numbered = false } = {}): Row[] => songs.map((song) => ({ kind: "song", song, numbered }));
+export const songRows = (songs: readonly SongSummary[], options: SongRowOptions = {}): Row[] => songs.map((song) => ({ kind: "song", song, options }));
 export const singerRows = (singers: readonly Performer[]): Row[] => singers.map((singer) => ({ kind: "singer", singer }));
 export const acaryaRows = (acaryas: readonly Composer[]): Row[] => acaryas.map((acarya) => ({ kind: "acarya", acarya }));
 
@@ -27,7 +35,7 @@ const keyOf = (row: Row) => (row.kind === "song" ? row.song.slug : row.kind === 
 
 function renderRow(row: Row) {
   switch (row.kind) {
-    case "song": return <SongRow song={row.song} numbered={row.numbered} />;
+    case "song": return <SongRow song={row.song} {...row.options} />;
     case "singer": return <PersonRow role="singer" person={row.singer} />;
     case "acarya": return <PersonRow role="acarya" person={row.acarya} />;
   }
@@ -46,7 +54,7 @@ function SectionedRows({ sections, header, footer }: Props) {
       sections={sections.filter((s) => s.data.length > 0)}
       keyExtractor={keyOf}
       renderItem={({ item }) => renderRow(item)}
-      renderSectionHeader={({ section }) => (
+      renderSectionHeader={({ section }) => section.title === "" ? null : (
         <View style={styles.heading}>
           <AppText variant="h1" accessibilityRole="header">{section.title}</AppText>
         </View>

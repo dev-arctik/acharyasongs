@@ -46,12 +46,12 @@ iPhone apps cannot be installed or updated from GitHub the way Android apps can,
 ```
 apps/mobile/
 ├── app/                 Expo Router screens, composition only
-├── assets/              app icon (a lotus drawn for this app) and the silent clip the player uses
+├── assets/              app icon (a lotus drawn for this app), the control icons and the silent clip the player uses
 ├── plugins/             what prebuild adds: the bundled corpus and release signing
-├── scripts/             pack-corpus.mjs, which gathers what a release APK carries
+├── scripts/             pack-corpus.mjs, which gathers what a release APK carries, and draw-icons.py
 └── src/
     ├── components/      shared presentation
-    ├── features/        home, navigation, people, player, search, song, updates
+    ├── features/        home, menu, navigation, people, player, playlist, search, song, updates
     ├── platform/        storage, audio, corpus source, installed version
     └── theme/           current colours from packages/tokens
 ```
@@ -59,10 +59,23 @@ apps/mobile/
 Logic stays in `packages/core` with tests, as for the web app.
 
 The tabs are Home, Songs, Search and Library.
-`app/(tabs)/(home,songs,search,library)/` holds the pages every tab can open: moods, singers, acaryas, songbooks, a song, and About with the credits.
-The full player and the Up next queue open above the tabs.
+`app/(tabs)/(home,songs,search,library)/` holds the pages every tab can open: singers, acaryas, songbooks, ready-made lists, playlists, saved songs, a song, and About with the credits.
+The full player, the full-screen lyrics and the Up next queue open above the tabs.
 The home page's rules are in `packages/core` (`home.ts`, `tiles.ts`, `credits.ts`) with `packages/client/src/browse/useHome.ts`, and the web's Home and Credits pages use them too.
+Playlists exist only on the phone so far, though their rules are in `packages/core` (`playlists.ts`).
 Both apps hide the 9 of 19 songbooks for which the source has no text (`booksWithSongs`).
+
+### Screen design
+
+The phone app on `feat/spotify-style` is designed after Spotify, and this design is not merged or released.
+
+- Page headers, the player and the lyrics take a dark colour from each song's cover (`cover-colors.json`, `packages/client/src/data/covers.ts`); page headers stay plain in day mode.
+- A mini player rests on the tab bar and opens the full player, which holds the controls and, below them, a lyrics card, the other voices and a card about the singer.
+- The lyrics card opens full-screen lyrics. No line is highlighted as it is sung, because the source has no timing data.
+- A tap on a song plays it, and the three dots open the song menu: save, add to playlist, play next, add to queue, the singer and the song page.
+- Shuffle is a lasting mode of the queue (`packages/core/src/queue.ts`).
+- Home opens with shortcuts, Search with cards for the ready-made lists, singers, acaryas and songbooks, and Library lists saved songs, playlists and follows.
+- React Native cannot show SVG without a native library, so `apps/mobile/scripts/draw-icons.py` draws the icons into `assets/icons` as PNGs.
 
 ### What the phone implements
 
@@ -72,7 +85,7 @@ Both apps hide the 9 of 19 songbooks for which the source has no text (`booksWit
 | `AudioEngine` | `packages/client/src/player/audioEngine.ts` | `PlayerProvider` |
 | `NowPlayingControls` | `packages/client/src/player/audioEngine.ts` | Lock screen and headset buttons |
 
-`PlayerProvider` takes the engine and the controls as props, so queue, sleep timer and listen tracking behave the same as on the web (`apps/web/src/App.tsx:55` shows the web wiring).
+`PlayerProvider` takes the engine and the controls as props, so queue, sleep timer and listen tracking behave the same as on the web (`apps/web/src/App.tsx:54` shows the web wiring).
 
 Two constraints shaped the phone side:
 
@@ -85,6 +98,7 @@ The app is on `main`, with package id `com.acharyasongs.app`.
 Version 0.2.0, `versionCode` 3, was [released publicly](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.2.0) on 2026-12-29, signed with the app's own key and without translations.
 The public download was installed on an emulator, played a song, and its update check works against the real repo.
 It has not been tried on a real phone.
+The redesign, playlists, prayers and ready-made lists came after 0.2.0 and are not in any release.
 The owner created the signing key on 2026-12-29; it is kept outside the repo and backed up by the owner.
 
 Before the release, a release-mode APK signed by the debug key was tested on an emulator:
@@ -105,7 +119,7 @@ It replaces the earlier proposal to load covers from the public repo's GitHub Pa
 
 | Content | Where it lives |
 |---|---|
-| Original lyrics, search indexes, portraits, theme art | Inside the APK |
+| Original lyrics including prayers and slokas, search indexes, ready-made lists, cover colours, portraits, theme art | Inside the APK |
 | English translations and word meanings | Left out while `extra.includeTranslations` is `false` |
 | Painted covers, resized from 768px to 640px (about 31 MB, from 118 MB) | Inside the APK |
 | Recordings | Always streamed |
@@ -130,7 +144,7 @@ How it works:
 | 1 | Song list and lyrics | Corpus loading on the phone, IAST and Bengali rendering, bundled JSON on Android |
 | 2 | Player | `AudioEngine`, `NowPlayingControls`, background playback |
 | 3 | Search and library | Search index load, `KeyValueStore` |
-| 4 | Home and Explore | Parity with the web rules in `packages/core` |
+| 4 | Home | Parity with the web rules in `packages/core` |
 | 5 | Updates and first release | Signing, update check, release script |
 
 The update check must be in the first published APK, because a build without it cannot tell its users about later versions.
