@@ -13,15 +13,18 @@ import {
   detectTheme,
   fold,
   lyricsOnly,
+  matchByWords,
   slugify,
   uniqueSlug,
   type Book,
+  type Collection,
   type Composer,
   type GlossaryLine,
   type Performer,
   type Recording,
   type RecordingSource,
   type Song,
+  type SongKind,
   type SongLanguage,
   type SongOrigin,
   type TranslationLine,
@@ -29,6 +32,7 @@ import {
 } from "@acharyasongs/core";
 
 import { ACARYA_BY_ID } from "./acaryas.js";
+import { LISTS } from "./collections.js";
 import { SINGER_BY_ID } from "./singers.js";
 import { writeSongs } from "./writeSongs.js";
 
@@ -325,6 +329,46 @@ function cleanVerse(text: string): string {
   return text.replace(/^\s*\[\s*$/gm, "").trim();
 }
 
+/** "SB 1.8.18", "BG 11.26-27": the line above every verse of scripture. */
+const VERSE_REF = /^\s*((?:SB|BG)\s*\d+\.[\d.\s–-]*\d)\s*$/;
+
+/**
+ * Scripture style (the prayers and slokas): each verse sits under its reference, and the translations either follow each verse or come together at the end as "1) …".
+ *
+ * Where there are more or fewer numbered translations than verses, nothing says which belongs to which, so they are kept together as one text about the whole prayer rather than paired by guess.
+ */
+function parseScriptureBody(raw: string): ParsedBody {
+  const verses: Verse[] = [];
+  const translation: TranslationLine[] = [];
+  const numbersThem = /^\s*TRANSLATION\s*\n\s*1\)/m.test(raw);
+  let inTranslation = false;
+  for (const line of raw.replace(/\r\n/g, "\n").split("\n")) {
+    const ref = VERSE_REF.exec(line);
+    if (ref) {
+      verses.push({ n: verses.length + 1, text: "", numbered: true, ref: ref[1]!.replace(/\s+/g, " ") });
+      inTranslation = false;
+    } else if (/^\s*TRANSLATION\s*$/.test(line)) {
+      inTranslation = true;
+      if (!numbersThem) translation.push({ n: verses.length, text: "", numbered: true });
+    } else if (inTranslation) {
+      const opens = numbersThem ? /^\s*(\d+)\)\s*(.*)$/.exec(line) : null;
+      if (opens) translation.push({ n: Number(opens[1]), text: opens[2]!, numbered: true });
+      else if (translation.length > 0) translation.at(-1)!.text += `\n${line}`;
+    } else if (verses.length > 0) {
+      verses.at(-1)!.text += `\n${line}`;
+    }
+  }
+  const tidy = <T extends { text: string }>(lines: T[]): T[] => lines.map((l) => ({ ...l, text: l.text.trim() })).filter((l) => l.text.length > 0);
+  const told = tidy(translation);
+  const paired = told.length === verses.length && told.every((t, i) => t.n === i + 1);
+  return {
+    verses: tidy(verses),
+    translation: paired || told.length === 0 ? told : [{ n: UNNUMBERED, text: told.map((t) => t.text).join("\n\n"), numbered: false }],
+    glossary: [],
+    translationMissing: told.length === 0,
+  };
+}
+
 function parseSongbookBody(raw: string): ParsedBody {
   // A few volumes break the marker across lines as "(2\n)" where they meant "Text 2".
   const text = raw.replace(/^\(\s*(\d+)\s*\n\s*\)\s*/gm, "Text $1 ");
@@ -549,17 +593,74 @@ function addComposer(b: Build, rawName: string): { id: string; name: string } | 
   return { id, name };
 }
 
+/** "5. Prayers by Queen Kunti (SB 1.8.18-43)" is a place in a list, a title and a reference. Some are missing the closing bracket. */
+function splitReference(name: string): { title: string; reference: string | null } {
+  const m = /^(?:\d+\.\s*)?(.*?)\s*\((?=SB|BG|Compiled|The Truth)([^()]*(?:\([^()]*\))?[^()]*)\)?\s*$/.exec(name);
+  return m ? { title: m[1]!.trim(), reference: m[2]!.trim() } : { title: name.replace(/^\d+\.\s*/, ""), reference: null };
+}
+
+/** The recorded songs in the order a borrowed recording should prefer them: the one with most voices first. */
+function borrowRecordings(songs: Song[]): number {
+  const words = (s: Song) => ({ slug: s.slug, text: s.verses.map((v) => v.text).join("\n") });
+  const recorded = songs.filter((s) => s.hasAudio && s.kind === "song").sort((a, b) => b.recordings.length - a.recordings.length);
+  const bySlug = new Map(recorded.map((s) => [s.slug, s]));
+  const matches = matchByWords(songs.filter((s) => !s.hasAudio).map(words), recorded.map(words));
+  for (const song of songs) {
+    const twin = bySlug.get(matches.get(song.slug) ?? "");
+    if (twin) Object.assign(song, { recordings: twin.recordings, hasAudio: true, recordedAs: twin.slug, theme: twin.theme });
+  }
+  return matches.size;
+}
+
+/** The source's lists, with each title found among its songs. A missing one stops the extract, since it means a name here is wrong. */
+function buildCollections(songs: readonly Song[], scripture: readonly Collection[]): Collection[] {
+  const byTitle = new Map(songs.filter((s) => s.origin === "standalone").map((s) => [slugify(s.title), s.slug]));
+  const lists = LISTS.map((list): Collection => ({
+    ...list,
+    sections: list.sections.map(({ title, songs: entries }) => ({
+      title,
+      songs: entries.map(([name, label]) => {
+        const slug = byTitle.get(slugify(name));
+        if (!slug) throw new Error(`${list.name}: no song called "${name}"`);
+        return label ? { slug, label } : { slug };
+      }),
+    })),
+  }));
+  return [...lists, ...scripture];
+}
+
+/** The other names each song is known by, for search: what the lists call it, and the source's own short name. */
+function searchAliases(songs: readonly Song[], collections: readonly Collection[]): Map<string, string> {
+  const names = new Map<string, Set<string>>();
+  const add = (slug: string, name: string | null | undefined) => {
+    if (name) (names.get(slug) ?? names.set(slug, new Set()).get(slug)!).add(name);
+  };
+  for (const song of songs) add(song.slug, song.altTitle);
+  for (const list of collections) {
+    for (const section of list.sections) {
+      for (const { slug, label } of section.songs) {
+        add(slug, label);
+        // "Bhagavad Gita" finds the chapters of the Gita, whose own titles do not say it.
+        if (list.sections.length > 1) add(slug, section.title);
+      }
+    }
+  }
+  return new Map([...names].map(([slug, set]) => [slug, [...set].join(" ")]));
+}
+
 function makeSong(
   b: Build,
   raw: Record<string, Literal>,
   origin: SongOrigin,
   book: Song["book"],
+  kind: SongKind = "song",
 ): Song {
   // The source pads some titles with runs of spaces to mark a half-line. A browser shows one space anyway; a phone would show the gap.
-  const title = str(raw.name).replace(/\s+/g, " ").trim() || "Untitled";
+  const name = str(raw.name).replace(/\s+/g, " ").trim() || "Untitled";
+  const { title, reference } = origin === "scripture" ? splitReference(name) : { title: name, reference: null };
   const slug = uniqueSlug(slugify(title), b.slugs);
   const composer = raw.author ? addComposer(b, str(raw.author)) : null;
-  const parsed = parseBody(str(raw.body), title);
+  const parsed = origin === "scripture" ? parseScriptureBody(str(raw.body)) : parseBody(str(raw.body), title);
 
   const recordings: Recording[] = [];
   if (typeof raw.link === "string") {
@@ -587,7 +688,10 @@ function makeSong(
     composerName: composer?.name ?? null,
     book,
     origin,
-    language: inferLanguage(composer?.name ?? null, book?.bookName ?? null),
+    kind,
+    reference,
+    recordedAs: null,
+    language: origin === "scripture" ? "sanskrit" : inferLanguage(composer?.name ?? null, book?.bookName ?? null),
     verses: parsed.verses,
     translation: parsed.translation,
     glossary: parsed.glossary,
@@ -642,6 +746,21 @@ async function main(): Promise<void> {
   const pjRegion = obj(regionAt(src, "pj={songs:", "{"));
   for (const raw of arr(pjRegion.songs)) b.songs.push(makeSong(b, obj(raw), "prabhupada", null));
 
+  // Region 4 — scripture: prayers by canto, then sets of slokas.
+  const prayers: Collection = { id: "prayers", name: "Prayers", about: "Prayers of the great devotees, from Srimad Bhagavatam and the Bhagavad Gita.", sections: [] };
+  const slokas: Collection = { id: "slokas", name: "Gita and slokas", about: "The Bhagavad Gita chapter by chapter, and verses to learn.", sections: [] };
+  const hjRegion = obj(regionAt(src, "hj={chap:[", "{"));
+  for (const rawChap of arr(hjRegion.chap)) {
+    const co = obj(rawChap);
+    const isPrayers = str(co.type) === "prayers";
+    const made = arr(co.song).map((raw) => makeSong(b, obj(raw), "scripture", null, isPrayers ? "prayer" : "slokas"));
+    b.songs.push(...made);
+    (isPrayers ? prayers : slokas).sections.push({ title: str(co.name).replace(/\s*\(Compiled.*$/, "").trim(), songs: made.map((s) => ({ slug: s.slug })) });
+  }
+  // The Gita is what most people come to this list for.
+  slokas.sections.sort((a, z) => Number(z.title.startsWith("Bhagavad Gita")) - Number(a.title.startsWith("Bhagavad Gita")));
+  const collections = buildCollections(b.songs, [prayers, slokas]);
+
   // ---- write ----
   await rm(OUT, { recursive: true, force: true });
   await mkdir(join(OUT, "songs"), { recursive: true });
@@ -689,13 +808,7 @@ async function main(): Promise<void> {
     .map((c) => ({ ...c, ...(ACARYA_BY_ID.get(c.id) ? { ...withExistingPhoto(ACARYA_BY_ID.get(c.id)!), id: c.id, name: c.name, songCount: c.songCount } : {}) }))
     .sort((x, y) => y.songCount - x.songCount);
 
-  await writeSongs(OUT, b.songs);
-  // What the public app carries while the translations are not ours to hand out. pack-corpus.mjs lays it over the full corpus.
-  await rm(LYRICS_ONLY_OUT, { recursive: true, force: true });
-  await writeSongs(LYRICS_ONLY_OUT, b.songs.map(lyricsOnly));
-  await writeFile(join(OUT, "books.json"), JSON.stringify(b.books), "utf8");
-
-  // Reverse indexes, so a performer or composer page does not have to scan every song.
+  // Reverse indexes, so a performer or composer page does not have to scan every song. Made before any recording is lent out, so a singer's page lists each song once.
   // Kept out of index.json: only 458 songs have audio, and adding performer ids to all 1,392
   // summaries would inflate the eagerly-loaded payload for a page most sessions never open.
   const byPerformer: Record<string, string[]> = {};
@@ -706,19 +819,33 @@ async function main(): Promise<void> {
     }
     if (song.composerId) (byComposer[song.composerId] ??= []).push(song.slug);
   }
+  const borrowed = borrowRecordings(b.songs);
+  const aliases = searchAliases(b.songs, collections);
+
+  await writeSongs(OUT, b.songs, aliases);
+  // What the public app carries while the translations are not ours to hand out. pack-corpus.mjs lays it over the full corpus.
+  await rm(LYRICS_ONLY_OUT, { recursive: true, force: true });
+  await writeSongs(LYRICS_ONLY_OUT, b.songs.map(lyricsOnly), aliases);
+  await writeFile(join(OUT, "collections.json"), JSON.stringify(collections), "utf8");
+  await writeFile(join(OUT, "books.json"), JSON.stringify(b.books), "utf8");
+
   await writeFile(join(OUT, "by-performer.json"), JSON.stringify(byPerformer), "utf8");
   await writeFile(join(OUT, "by-composer.json"), JSON.stringify(byComposer), "utf8");
   await writeFile(join(OUT, "performers.json"), JSON.stringify(performers), "utf8");
   await writeFile(join(OUT, "composers.json"), JSON.stringify(composers), "utf8");
 
   // Painted song covers. The source images are committed in covers/ (one <slug>.jpg each, made from a reading of the song) because they cannot be regenerated byte for byte; data/ is rebuilt from scratch every run, so they are copied in here.
-  // covers.json lists which songs have one, so an app asks for a cover only when it exists instead of probing 1,392 URLs for 404s.
+  // covers.json says which picture each song has, so an app asks for a cover only when it exists instead of probing for 404s. A song that borrows its recordings borrows the cover too.
   const coverSlugs = existsSync(COVERS)
     ? (await readdir(COVERS)).filter((f) => f.endsWith(".jpg")).map((f) => f.slice(0, -4)).filter((slug) => b.songs.some((s) => s.slug === slug)).sort()
     : [];
+  const covered = new Set(coverSlugs);
+  const coverOf = Object.fromEntries(b.songs.map((s) => [s.slug, covered.has(s.slug) ? s.slug : s.recordedAs]).filter(([, cover]) => cover && covered.has(cover)));
   await mkdir(join(OUT, "covers"), { recursive: true });
   await Promise.all(coverSlugs.map((slug) => copyFile(join(COVERS, `${slug}.jpg`), join(OUT, "covers", `${slug}.jpg`))));
-  await writeFile(join(OUT, "covers.json"), JSON.stringify(coverSlugs), "utf8");
+  await writeFile(join(OUT, "covers.json"), JSON.stringify(coverOf), "utf8");
+  // Made by scripts/cover-colors.py and committed, because picking a colour needs an image library.
+  await copyFile(join(COVERS, "colors.json"), join(OUT, "cover-colors.json"));
 
   for (const folder of SHARED_IMAGES) {
     const images = (await readdir(join(PKG, folder))).filter((f) => f.endsWith(".jpg"));
@@ -728,13 +855,14 @@ async function main(): Promise<void> {
 
   // ---- report ----
   const byOrigin = (o: SongOrigin) => b.songs.filter((s) => s.origin === o).length;
-  const recordings = b.songs.reduce((n, s) => n + s.recordings.length, 0);
+  const recordings = b.songs.reduce((n, s) => n + (s.recordedAs ? 0 : s.recordings.length), 0);
   const noTranslation = b.songs.filter((s) => s.translationMissing).length;
   const mismatched = b.songs.filter((s) => s.translation.length > 0 && s.translation.length !== s.verses.length).length;
   const noVerses = b.songs.filter((s) => s.verses.length === 0).length;
 
   console.log(`
-songs            ${b.songs.length}  (standalone ${byOrigin("standalone")}, book ${byOrigin("book")}, prabhupada ${byOrigin("prabhupada")})
+songs            ${b.songs.length}  (standalone ${byOrigin("standalone")}, book ${byOrigin("book")}, prabhupada ${byOrigin("prabhupada")}, scripture ${byOrigin("scripture")})
+borrowed         ${borrowed} texts play the recordings of the same song
 books            ${b.books.length}  (${b.books.reduce((n, x) => n + x.chapters.length, 0)} chapters)
 recordings       ${recordings}
 performers       ${performers.length}

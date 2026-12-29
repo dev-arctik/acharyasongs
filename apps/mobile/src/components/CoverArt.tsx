@@ -1,5 +1,5 @@
 // apps/mobile/src/components/CoverArt.tsx
-// A song's, mood's or songbook's picture: a stable colour, the song's theme artwork over it, and its painted cover over that. A slow or missing picture leaves the layer beneath, so a tile is never blank.
+// A song's or songbook's picture: its painted cover, or its theme's artwork where it has none. A stable colour lies beneath, so a tile is never blank while its picture loads.
 // Decorative: the title is always written beside it, so screen readers skip it.
 
 import { useState } from "react";
@@ -14,9 +14,11 @@ interface Props {
   /** Left out for something with no theme of its own, which gets one that stays the same. */
   theme?: SongTheme;
   size: number;
+  /** Without rounded corners, for one of several in a frame. */
+  square?: boolean;
 }
 
-function CoverArt({ slug, theme, size }: Props) {
+function CoverArt({ slug, theme, size, square = false }: Props) {
   const cover = useSongCover(slug);
   // Remembered by address, so a list row reused for another song does not inherit the last one's failure.
   const [failed, setFailed] = useState<string | null>(null);
@@ -26,18 +28,16 @@ function CoverArt({ slug, theme, size }: Props) {
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.frame, { width: size, height: size, backgroundColor: `hsl(${hue}, 48%, ${light}%)` }]}
+      style={[styles.frame, { width: size, height: size, borderRadius: square ? 0 : radius.sm, backgroundColor: `hsl(${hue}, 48%, ${light}%)` }]}
     >
-      <Image source={{ uri: corpusUrl(`art/${theme ?? ownTheme}.jpg`) }} style={StyleSheet.absoluteFill} resizeMethod="resize" />
-      {cover && cover !== failed && (
-        <Image source={{ uri: cover }} onError={() => setFailed(cover)} style={StyleSheet.absoluteFill} resizeMethod="resize" />
-      )}
+      {cover && cover !== failed && <Image source={{ uri: cover }} onError={() => setFailed(cover)} style={StyleSheet.absoluteFill} resizeMethod="resize" />}
+      {(cover === null || (cover && cover === failed)) && <Image source={{ uri: corpusUrl(`art/${theme ?? ownTheme}.jpg`) }} style={StyleSheet.absoluteFill} resizeMethod="resize" />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  frame: { borderRadius: radius.md, overflow: "hidden" },
+  frame: { overflow: "hidden" },
 });
 
 export default CoverArt;

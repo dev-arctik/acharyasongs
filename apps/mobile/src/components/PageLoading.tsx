@@ -13,7 +13,7 @@ function PageLoading() {
   return (
     <View>
       <View style={styles.header}>
-        <Skeleton width={HEADER_PICTURE_SIZE} height={HEADER_PICTURE_SIZE} />
+        <View style={styles.picture}><Skeleton width={HEADER_PICTURE_SIZE} height={HEADER_PICTURE_SIZE} /></View>
         <Skeleton width="70%" height={40} />
         <Skeleton width="45%" height={16} />
       </View>
@@ -22,6 +22,9 @@ function PageLoading() {
   );
 }
 
-const styles = StyleSheet.create({ header: { padding: space(4), gap: space(3) } });
+const styles = StyleSheet.create({
+  header: { paddingHorizontal: space(4), paddingBottom: space(2), gap: space(3) },
+  picture: { alignItems: "center", paddingBottom: space(3) },
+});
 
 export default PageLoading;

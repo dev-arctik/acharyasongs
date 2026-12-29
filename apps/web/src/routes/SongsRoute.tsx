@@ -18,10 +18,9 @@ function SongsRoute() {
   const index = useAsync(loadIndex, [], (v) => v.length === 0);
   const { performerMap } = usePerformers();
 
-  const groups = useMemo(
-    () => (index.status === "ready" ? groupByInitial(index.data) : []),
-    [index],
-  );
+  // Prayers have their own list, by canto.
+  const songs = useMemo(() => (index.status === "ready" ? index.data.filter((s) => s.kind === "song") : []), [index]);
+  const groups = useMemo(() => groupByInitial(songs), [songs]);
 
   return (
     <div className="pt-8">
@@ -29,7 +28,7 @@ function SongsRoute() {
         <h1 className="text-hero text-ink">Songs</h1>
         <p className="mt-1 text-body text-muted">
           {index.status === "ready"
-            ? `All ${index.data.length.toLocaleString()} songs, by title.`
+            ? `All ${songs.length.toLocaleString()} songs, by title.`
             : "All the songs, by title."}
         </p>
       </div>

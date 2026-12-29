@@ -5,8 +5,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { singerTile } from "@acharyasongs/core";
-import { useSongSearch } from "@acharyasongs/client";
+import { collectionTile, singerTile } from "@acharyasongs/core";
+import { loadCollections, useAsync, useSongSearch } from "@acharyasongs/client";
 
 import Button from "../components/actions/Button";
 import Banner from "../components/communication/Banner";
@@ -24,7 +24,14 @@ function SearchRoute() {
   const inLyrics = params.get("in") === "lyrics";
   const [draft, setDraft] = useState(q);
 
-  const { status, asked, songs: results, singers: singerHits, shown, songMap, performerMap } = useSongSearch(q);
+  const { status, asked, songs: results, groups, singers: singerHits, shown, songMap, performerMap } = useSongSearch(q);
+
+  const lists = useAsync(loadCollections, []);
+  const sections = [
+    { title: "Songs", rows: groups.songs },
+    { title: "Prayers and slokas", rows: groups.prayers },
+    { title: "Lyrics to read", rows: groups.lyricsOnly },
+  ].filter((s) => s.rows.length > 0);
 
   // The URL is the source of truth: when ?q= changes from outside (a link, back/forward), the field follows it.
   useEffect(() => {
@@ -90,9 +97,20 @@ function SearchRoute() {
       )}
 
       {status === "ready" && !asked && (
-        <p className="mt-6 px-4 text-body text-muted">
-          Search 1,392 songs, 73 singers and 54 acaryas. Diacritics are optional — “krsna” finds “kṛṣṇa”.
-        </p>
+        <>
+          <p className="mt-6 px-4 text-body text-muted">
+            Search 1,392 songs, 155 prayers and slokas, 75 singers and 54 acaryas. Diacritics are optional — “krsna” finds “kṛṣṇa”.
+          </p>
+          {/* The lists are an extra way in, so a failure to load them is not worth an error over a working search. */}
+          {lists.status === "ready" && (
+            <section className="mt-8 pb-8">
+              <h2 className="px-4 text-h1 text-ink">Browse</h2>
+              <div className="mt-3">
+                <Grid>{lists.data.map((list) => <Tile key={list.id} {...collectionTile(list)} />)}</Grid>
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {/* No-results names what was searched and offers the wider tier (references/search.md, Query UX). */}
@@ -116,15 +134,17 @@ function SearchRoute() {
       )}
 
       {results.length > 0 && (
-        <section className="mt-8 pb-8">
-          <h2 className="px-4 text-h1 text-ink">Songs</h2>
-          <ul className="mt-2 flex list-none flex-col gap-0.5 px-2">
-            {results.map((r, i) => (
-              <TrackRow key={r.slug} song={r} index={i + 1} performers={performerMap} />
-            ))}
-          </ul>
+        <div className="pb-8">
+          {sections.map(({ title, rows }) => (
+            <section key={title} className="mt-8">
+              <h2 className="px-4 text-h1 text-ink">{title}</h2>
+              <ul className="mt-2 flex list-none flex-col gap-0.5 px-2">
+                {rows.map((song) => <TrackRow key={song.slug} song={song} performers={performerMap} />)}
+              </ul>
+            </section>
+          ))}
           {!inLyrics && <div className="mt-4 px-4">{lyricsButton}</div>}
-        </section>
+        </div>
       )}
 
       {status === "ready" && asked && inLyrics && (

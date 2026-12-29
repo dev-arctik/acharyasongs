@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { radius, space, type as typeScale } from "@acharyasongs/tokens";
 
-import AppText from "../../components/AppText";
+import Icon from "../../components/Icon";
 import { useTheme } from "../../theme/useTheme";
 
 interface Props {
@@ -45,7 +45,7 @@ function SearchField({ value, onChange }: Props) {
           }}
           style={styles.clear}
         >
-          <AppText variant="h3" tone="accent">Clear</AppText>
+          <Icon name="close" size={20} color={colors.muted} />
         </Pressable>
       )}
     </View>

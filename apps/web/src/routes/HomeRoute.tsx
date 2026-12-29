@@ -1,5 +1,5 @@
 // apps/web/src/routes/HomeRoute.tsx
-// The home dashboard: quick shuffles up top, then shelves that reflect taste, then ways to explore.
+// The home dashboard: quick shuffles up top, then shelves that reflect taste.
 // Thin by design: what appears, in what order and under what name is decided in packages/core (home.ts), which the phone app shares.
 
 import { useState } from "react";
@@ -16,9 +16,9 @@ import { useQuickShuffle } from "../features/player/useQuickShuffle";
 import LoadError from "../features/shared/LoadError";
 
 function HomeRoute() {
-  const { shuffle, pending, ready, bySinger } = useQuickShuffle();
+  const { shuffle, pending, ready } = useQuickShuffle();
   const [now] = useState(() => new Date());
-  const { greeting, shuffles, shelves, status } = useHome(bySinger, now);
+  const { greeting, shuffles, shelves, status } = useHome(now);
   const [main, ...others] = shuffles;
   const busy = pending !== null || !ready;
 

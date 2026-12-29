@@ -46,7 +46,7 @@ function TrackRow({ song, index, performers, stripTitleNumber = false }: Props) 
     playItem({ recording, songSlug: full.slug, songTitle: full.title, bookName: full.book?.bookName ?? null, theme: full.theme });
   }
 
-  const meta = [song.composerName, song.bookName].filter(Boolean).join(" · ");
+  const meta = [song.composerName, song.reference, song.bookName].filter(Boolean).join(" · ");
 
   // The link and the play button are siblings: a <button> inside an <a> is invalid nesting, and it put "Play …" into the link's name.
   // The title link's ::after stretches over the whole row so the row stays one big target, and the button sits above it.

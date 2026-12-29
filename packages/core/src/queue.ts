@@ -13,8 +13,10 @@ export type RepeatMode = "off" | "all" | "one";
 
 /** Where a queue came from, so the player can say "Playing from Gitavali" rather than nothing. */
 export interface QueueSource {
-  kind: "book" | "singer" | "acarya" | "saved" | "shuffle" | "song" | "mood";
+  kind: "book" | "singer" | "acarya" | "saved" | "playlist" | "songs" | "shuffle" | "song" | "mix" | "collection";
   label: string;
+  /** Tells apart two of the same kind and name, such as two playlists called "Morning". */
+  id?: string;
 }
 
 const SOURCE_WORD: Record<QueueSource["kind"], string> = {
@@ -23,14 +25,21 @@ const SOURCE_WORD: Record<QueueSource["kind"], string> = {
   acarya: "acarya",
   saved: "your saved songs",
   shuffle: "shuffle",
+  playlist: "playlist",
+  songs: "all songs",
   song: "this song",
-  mood: "a mood",
+  mix: "your mix",
+  collection: "collection",
 };
 
 /** "Playing from songbook" and, where it adds something, which one. */
 export function describeSource(source: QueueSource): { from: string; name: string | null } {
-  return { from: `Playing from ${SOURCE_WORD[source.kind]}`, name: source.kind === "shuffle" || source.kind === "saved" ? null : source.label };
+  return { from: `Playing from ${SOURCE_WORD[source.kind]}`, name: ["shuffle", "saved", "songs", "mix"].includes(source.kind) ? null : source.label };
 }
+
+/** Whether two sources are the same collection, so its page can show Pause while it plays. An id settles it alone, because a playlist can be renamed while it plays. */
+export const sameSource = (a: QueueSource | null, b: QueueSource | null): boolean =>
+  a !== null && b !== null && a.kind === b.kind && a.id === b.id && (a.id !== undefined || a.label === b.label);
 
 export interface QueueItem {
   songSlug: string;
@@ -39,6 +48,8 @@ export interface QueueItem {
   recording: Recording;
   /** Carried so the player and queue can show the song's artwork without refetching it. */
   theme?: SongTheme;
+  /** Where the song stands in the collection it was played from, so a queue that began shuffled can still be put back in order. */
+  place?: number;
 }
 
 export interface Queue {
@@ -70,15 +81,38 @@ export function startQueue(
   source: QueueSource | null,
   repeat: RepeatMode = "off",
   startAt = 0,
+  /** The items are already in shuffled order; turning shuffle off then restores the collection's own. */
+  shuffled = false,
 ): Queue {
   return {
     items,
     index: items.length === 0 ? -1 : Math.min(Math.max(startAt, 0), items.length - 1),
     repeat,
-    shuffled: false,
-    ordered: null,
+    shuffled,
+    ordered: shuffled ? insertByPlace([], items) : null,
     source,
   };
+}
+
+/** Each item goes before the first one that stands later in the collection. An item with no place was added by hand, so it stays where it is. */
+function insertByPlace(list: readonly QueueItem[], items: readonly QueueItem[]): QueueItem[] {
+  const out = [...list];
+  for (const item of items) {
+    const { place } = item;
+    const at = place === undefined ? -1 : out.findIndex((o) => o.place !== undefined && o.place > place);
+    out.splice(at < 0 ? out.length : at, 0, item);
+  }
+  return out;
+}
+
+/** Fisher-Yates: every arrangement equally likely. Sorting by a random comparator is the common shortcut and it is biased. */
+export function shuffled<T>(list: readonly T[], random: () => number = Math.random): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
 }
 
 /**
@@ -97,13 +131,7 @@ export function setShuffle(q: Queue, on: boolean, random: () => number = Math.ra
 
   if (on) {
     const played = q.items.slice(0, q.index + 1);
-    const rest = q.items.slice(q.index + 1);
-    // Fisher-Yates: every arrangement equally likely. Sorting by a random comparator is the
-    // common shortcut and it is biased.
-    for (let i = rest.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [rest[i], rest[j]] = [rest[j]!, rest[i]!];
-    }
+    const rest = shuffled(q.items.slice(q.index + 1), random);
     return { ...q, shuffled: true, ordered: q.ordered ?? q.items, items: [...played, ...rest] };
   }
 
@@ -190,6 +218,15 @@ export function jumpTo(q: Queue, index: number): Queue {
   return { ...q, index };
 }
 
+/** Hear the song that is playing in another voice, and leave the rest of the queue as it was. */
+export function switchVoice(q: Queue, recording: Recording): Queue {
+  const current = queueCurrent(q);
+  if (!current || current.recording.id === recording.id) return q;
+  const swap = (item: QueueItem): QueueItem => (item === current ? changed : item);
+  const changed: QueueItem = { ...current, recording };
+  return { ...q, items: q.items.map(swap), ordered: q.ordered?.map(swap) ?? null };
+}
+
 /** Insert directly after the current track. The listener means "this one, then back to normal". */
 export function playNext(q: Queue, item: QueueItem): Queue {
   if (q.items.length === 0) return startQueue([item], q.source, q.repeat);
@@ -216,16 +253,18 @@ export function addToQueue(q: Queue, item: QueueItem): Queue {
  */
 export function extendQueue(q: Queue, items: readonly QueueItem[], source: QueueSource, random: () => number = Math.random): Queue {
   if (items.length === 0 || q.source !== source || q.items.length === 0) return q;
-  const next = [...q.items];
-  if (q.shuffled) {
-    for (const item of items) {
-      const at = q.index + 1 + Math.floor(random() * (next.length - q.index));
-      next.splice(at, 0, item);
-    }
-  } else {
-    next.push(...items);
+  if (!q.shuffled) {
+    // Usually this only appends. A queue that began shuffled and was put back in order needs its later songs in their own places.
+    const current = queueCurrent(q);
+    const next = insertByPlace(q.items, items);
+    return { ...q, items: next, index: current ? next.indexOf(current) : q.index };
   }
-  return { ...q, items: next, ordered: withOrdered(q, (o) => [...o, ...items]) };
+  const next = [...q.items];
+  for (const item of items) {
+    const at = q.index + 1 + Math.floor(random() * (next.length - q.index));
+    next.splice(at, 0, item);
+  }
+  return { ...q, items: next, ordered: withOrdered(q, (o) => insertByPlace(o, items)) };
 }
 
 /** Removing the track that is playing moves to whatever slides into its place. */

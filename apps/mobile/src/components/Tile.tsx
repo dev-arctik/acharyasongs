@@ -1,5 +1,5 @@
 // apps/mobile/src/components/Tile.tsx
-// A picture with a name under it, for shelves and grids. What it says and where it leads come from core tiles.ts; songs, moods and books are square, people are round.
+// A picture with a name under it, for shelves and grids. What it says and where it leads come from core tiles.ts; songs and books are square, people are round.
 
 import { useRouter, type Href } from "expo-router";
 import { memo } from "react";
@@ -27,16 +27,22 @@ const PADDING = space(2);
 interface Props {
   tile: TileData;
   width: number;
+  /** Plays a song instead of opening its page. Ignored for a tile that cannot play. */
+  onPlay?: (slug: string) => void;
+  /** Everything else there is to do with a song. */
+  onMenu?: (slug: string) => void;
 }
 
-function Tile({ tile, width }: Props) {
+function Tile({ tile, width, onPlay, onMenu }: Props) {
   const router = useRouter();
   const { colors } = useTheme();
-  const { to, id, title, subtitle, kind, theme, photoUrl } = tile;
+  const { to, id, title, subtitle, kind, theme, photoUrl, plays } = tile;
+  const play = plays && onPlay ? () => onPlay(id) : undefined;
+  const menu = kind === "song" && onMenu ? () => onMenu(id) : undefined;
   const picture = width - PADDING * 2;
   return (
     // `to` is one of this app's own paths, but it arrives as text, which the typed router cannot check.
-    <Pressable accessibilityRole="link" android_ripple={{ color: colors["surface-hover"] }} onPress={() => router.push(to as Href)} style={[styles.tile, { width }]}>
+    <Pressable accessibilityRole={play ? "button" : "link"} accessibilityHint={play ? "Plays it. Hold for more." : undefined} android_ripple={{ color: colors["surface-hover"] }} onPress={play ?? (() => router.push(to as Href))} onLongPress={menu} style={[styles.tile, { width }]}>
       {kind === "person" ? <SingerPortrait id={id} name={title} photoUrl={photoUrl} size={picture} /> : <CoverArt slug={id} theme={theme} size={picture} />}
       <View style={styles.text}>
         <AppText variant="h3" numberOfLines={2}>{title}</AppText>

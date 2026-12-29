@@ -14,13 +14,13 @@ export const unstable_settings = {
 };
 
 /** These pages open with their own name set large, so repeating it in the bar would only crowd long ones. */
-const NAMELESS = ["songs/[slug]", "performers/[id]", "composers/[id]", "books/[id]", "explore/[theme]"];
+const NAMELESS = ["songs/[slug]", "performers/[id]", "composers/[id]", "books/[id]", "collections/[id]", "playlists/[id]/index", "saved"];
 
 const TITLES: Record<string, string> = {
   "songs/index": "Songs",
   search: "Search",
-  library: "Library",
-  "explore/index": "Explore",
+  library: "Your library",
+  "playlists/[id]/add": "Add songs",
   "performers/index": "Singers",
   "composers/index": "Acaryas",
   "books/index": "Songbooks",

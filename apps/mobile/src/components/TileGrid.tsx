@@ -1,5 +1,5 @@
 // apps/mobile/src/components/TileGrid.tsx
-// A page of tiles, as many across as the screen has room for, with the page's four states. Moods, singers, acaryas and songbooks are all this page.
+// A page of tiles, as many across as the screen has room for, with the page's four states. Singers, acaryas and songbooks are all this page.
 
 import type { ReactElement } from "react";
 import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";

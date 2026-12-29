@@ -7,7 +7,7 @@ import { isEnglishLine, lyricsOnly } from "./lyricsOnly.js";
 import type { Song } from "./types.js";
 
 const song = (texts: string[]): Song => ({
-  id: "s", slug: "s", title: "S", altTitle: null, composerId: null, composerName: null, book: null, origin: "standalone", language: "bengali",
+  id: "s", slug: "s", title: "S", altTitle: null, composerId: null, composerName: null, book: null, origin: "standalone", kind: "song", reference: null, recordedAs: null, language: "bengali",
   verses: texts.map((text, i) => ({ n: i + 1, text, numbered: true })),
   translation: [{ n: 1, text: "An English line", numbered: true }],
   glossary: [{ n: 1, text: "jaya--glory" }],
@@ -22,7 +22,7 @@ describe("isEnglishLine", () => {
   });
 
   it("leaves lyrics alone, even with words English shares", () => {
-    for (const line of ["he rādhe he kṛṣṇa", "āmi to’ tomāra, tumi to’ āmāra", "are mora are mora gora dvija-mani", "ekhona ki have gati?", "nāma-cintāmaṇi - kṛṣṇa"]) {
+    for (const line of ["he rādhe he kṛṣṇa", "āmi to’ tomāra, tumi to’ āmāra", "are mora are mora gora dvija-mani", "ekhona ki have gati?", "nāma-cintāmaṇi - kṛṣṇa", "na hy am-mayāni tīrthāni"]) {
       expect(isEnglishLine(line), line).toBe(false);
     }
   });

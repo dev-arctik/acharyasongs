@@ -1,40 +1,15 @@
 // packages/core/src/explore.test.ts
-// Locks down the home page's ways in: which moods are offered, what suits the hour, quick-shuffle draws and the "because you listen to" shelf.
+// Locks down the home page's ways in: the part of the day, shuffle draws and the "because you listen to" shelf.
 
 import { describe, expect, it } from "vitest";
 
-import { MOODS, becauseYouListen, dayPart, drawShuffle, favouredSingersSongs, moodFor, moodsForDayPart, moodsWithCounts, songsInMood } from "./explore.js";
+import { becauseYouListen, dayPart, drawShuffle, favouredSingersSongs, shuffleCollection } from "./explore.js";
 import { songSummary } from "./test-fixtures.js";
 import { emptyPrefs } from "./types.js";
-
-const many = (theme: "kirtan" | "dawn", n: number, audio = true) =>
-  Array.from({ length: n }, (_, i) => songSummary({ slug: `${theme}-${i}`, theme, hasAudio: audio }));
-
-describe("moods", () => {
-  it("offers only moods with enough playable songs, in browse order", () => {
-    const songs = [...many("dawn", 6), ...many("kirtan", 7), ...many("kirtan", 3, false).map((s) => ({ ...s, slug: `${s.slug}-silent` }))];
-    expect(moodsWithCounts(songs).map((m) => [m.mood.theme, m.count])).toEqual([["kirtan", 7], ["dawn", 6]]);
-  });
-
-  it("never offers the catch-all theme as a mood", () => {
-    expect(MOODS.some((m) => m.theme === "default")).toBe(false);
-    expect(moodFor("default")).toBeNull();
-  });
-
-  it("lists a mood's playable songs only", () => {
-    const songs = [songSummary({ slug: "a", theme: "dawn", hasAudio: true }), songSummary({ slug: "b", theme: "dawn" })];
-    expect(songsInMood(songs, "dawn").map((s) => s.slug)).toEqual(["a"]);
-  });
-});
 
 describe("dayPart", () => {
   it("follows the temple day", () => {
     expect([4, 10, 11, 16, 17, 20, 21, 3].map(dayPart)).toEqual(["morning", "morning", "day", "day", "evening", "evening", "night", "night"]);
-  });
-
-  it("leads mornings with dawn songs and evenings with arati", () => {
-    expect(moodsForDayPart("morning")[0]).toBe("dawn");
-    expect(moodsForDayPart("evening")[0]).toBe("lamp");
   });
 });
 
@@ -50,6 +25,18 @@ describe("drawShuffle", () => {
 
   it("gives up on a pool that keeps repeating instead of looping for ever", () => {
     expect(drawShuffle(["a", "b"], {}, emptyPrefs(), 25, () => 0)).toEqual(["a"]);
+  });
+});
+
+describe("shuffleCollection", () => {
+  const slugs = Array.from({ length: 60 }, (_, i) => `s${i}`);
+  it("plays every song once, starting with the one tapped", () => {
+    const order = shuffleCollection(slugs, {}, emptyPrefs(), "s7");
+    expect(order[0]).toBe("s7");
+    expect([...order].sort()).toEqual([...slugs].sort());
+  });
+  it("starts somewhere of its own when nothing was tapped", () => {
+    expect(shuffleCollection(slugs, {}, emptyPrefs())).toHaveLength(60);
   });
 });
 

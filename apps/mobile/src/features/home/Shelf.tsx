@@ -9,9 +9,15 @@ import { space } from "@acharyasongs/tokens";
 
 import AppText from "../../components/AppText";
 import Tile, { useShelfTileWidth } from "../../components/Tile";
+import { useSongMenu } from "../menu/SongMenu";
 
-function Shelf({ title, more, tiles }: HomeShelf) {
+interface Props extends HomeShelf {
+  onPlay: (slug: string) => void;
+}
+
+function Shelf({ title, more, tiles, onPlay }: Props) {
   const router = useRouter();
+  const openMenu = useSongMenu();
   const tileWidth = useShelfTileWidth();
   return (
     <View style={styles.shelf}>
@@ -27,7 +33,7 @@ function Shelf({ title, more, tiles }: HomeShelf) {
         horizontal
         data={tiles}
         keyExtractor={(tile) => tile.id}
-        renderItem={({ item }) => <Tile tile={item} width={tileWidth} />}
+        renderItem={({ item }) => <Tile tile={item} width={tileWidth} onPlay={onPlay} onMenu={(slug) => openMenu({ slug })} />}
         initialNumToRender={3}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.tiles}

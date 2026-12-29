@@ -21,8 +21,8 @@ const REFRAIN_LABEL = /^\s*\([^)]*refrain[^)]*\)\s*$/i;
 export function isEnglishLine(line: string): boolean {
   if (REFRAIN_LABEL.test(line)) return false;
   if (WORD_MEANINGS.test(line)) return true;
-  // Letters outside plain ASCII stay part of the word, so "thē" is not read as "the".
-  return (line.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? []).some((word) => ENGLISH.has(word));
+  // Letters outside plain ASCII stay part of the word, so "thē" is not read as "the". So do hyphens: Sanskrit joins words with them, and "am-mayāni" is not the English "am".
+  return (line.toLowerCase().match(/[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*/gu) ?? []).some((word) => ENGLISH.has(word));
 }
 
 /** A verse up to its first English line. What follows one is commentary, even where it quotes the lyrics again. */

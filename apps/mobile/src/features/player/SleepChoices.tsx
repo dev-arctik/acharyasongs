@@ -8,36 +8,29 @@ import { SLEEP_MINUTES } from "@acharyasongs/core";
 import { space } from "@acharyasongs/tokens";
 
 import AppText from "../../components/AppText";
-import Chip from "../../components/Chip";
+import Sheet, { SheetRow } from "../../components/Sheet";
 
 interface Props {
-  onDone: () => void;
+  open: boolean;
+  onClose: () => void;
 }
 
-function SleepChoices({ onDone }: Props) {
+function SleepSheet({ open, onClose }: Props) {
   const { sleep, setSleep } = usePlayer();
   const choose = (next: Sleep) => {
     setSleep(next);
-    onDone();
+    onClose();
   };
   return (
-    <View style={styles.block}>
-      <AppText tone="muted" accessibilityRole="header">Stop playing after</AppText>
-      <View style={styles.row}>
-        {SLEEP_MINUTES.map((m) => (
-          <Chip key={m} label={`${m} min`} selected={false} onPress={() => choose({ kind: "at", endsAt: Date.now() + m * 60_000 })} />
-        ))}
-        <Chip label="End of this song" selected={sleep?.kind === "end-of-track"} onPress={() => choose({ kind: "end-of-track" })} />
-        {sleep && <Chip label="Turn off" selected={false} onPress={() => choose(null)} />}
-        <Chip label="Back" accessibilityLabel="Back to the player controls" selected={false} onPress={onDone} />
-      </View>
-    </View>
+    <Sheet open={open} onClose={onClose}>
+      <View style={styles.heading}><AppText variant="h1" accessibilityRole="header">Stop playing after</AppText></View>
+      {SLEEP_MINUTES.map((m) => <SheetRow key={m} icon="timer" label={`${m} minutes`} onPress={() => choose({ kind: "at", endsAt: Date.now() + m * 60_000 })} />)}
+      <SheetRow icon="note" label="This song" on={sleep?.kind === "end-of-track"} onPress={() => choose({ kind: "end-of-track" })} />
+      {sleep && <SheetRow icon="close" label="Turn off the timer" onPress={() => choose(null)} />}
+    </Sheet>
   );
 }
 
-const styles = StyleSheet.create({
-  block: { gap: space(2), alignItems: "center" },
-  row: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space(2) },
-});
+const styles = StyleSheet.create({ heading: { paddingHorizontal: space(5), paddingVertical: space(2) } });
 
-export default SleepChoices;
+export default SleepSheet;

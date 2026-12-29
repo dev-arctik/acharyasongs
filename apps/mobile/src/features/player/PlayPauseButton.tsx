@@ -1,22 +1,35 @@
 // apps/mobile/src/features/player/PlayPauseButton.tsx
-// The main control, the same in the mini player and the full one.
+// Play and pause for whatever is on, the same in the mini player, the full one and the lyrics.
+
+import type { ColorValue } from "react-native";
 
 import { usePlayer } from "@acharyasongs/client";
 
-import TransportButton from "./TransportButton";
+import IconButton from "../../components/IconButton";
+import { useTheme } from "../../theme/useTheme";
 
-function PlayPauseButton({ size }: { size: number }) {
+interface Props {
+  /** Left out for a bare icon. */
+  diameter?: number;
+  color?: ColorValue;
+  /** The icon's colour on the disc. */
+  iconColor?: ColorValue;
+}
+
+function PlayPauseButton({ diameter, color, iconColor }: Props) {
+  const { colors } = useTheme();
   const { current, status, toggle } = usePlayer();
   if (!current) return null;
-  const playing = status === "playing";
+  const playing = status === "playing" || status === "loading";
   return (
-    <TransportButton
-      filled
-      shape={playing ? "pause" : "play"}
+    <IconButton
+      icon={playing ? "pause" : "play"}
       label={`${playing ? "Pause" : "Play"} ${current.songTitle}`}
       busy={status === "loading"}
       onPress={toggle}
-      size={size}
+      size={diameter ? diameter * 0.46 : 28}
+      disc={diameter ? { color: color ?? colors.ink, diameter } : undefined}
+      color={diameter ? iconColor : color}
     />
   );
 }

@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from "react";
 
-import { hasEmptyLibrary, libraryRows, type LibraryRows, type Performer } from "@acharyasongs/core";
+import { hasEmptyLibrary, libraryRows, recentPlaylists, type LibraryRows, type Performer, type Playlist } from "@acharyasongs/core";
 
 import { loadComposers } from "../data/corpus";
 import { useAsync } from "../data/useAsync";
@@ -14,6 +14,8 @@ import { useSongMap } from "./useSongMap";
 export interface Library extends LibraryRows {
   /** While loading or failed, whatever did load is still in the lists. */
   status: "empty" | "loading" | "error" | "ready";
+  /** The listener's own, latest change first. Always complete: they live on the device. */
+  playlists: Playlist[];
   performerMap: ReadonlyMap<string, Performer>;
   retry: () => void;
 }
@@ -32,5 +34,5 @@ export function useLibrary(): Library {
   const sources = [index.status, performers.status, composers.status];
   const status = hasEmptyLibrary(state) ? "empty" : sources.includes("error") ? "error" : sources.includes("loading") ? "loading" : "ready";
 
-  return { ...rows, status, performerMap, retry: () => setAttempt((n) => n + 1) };
+  return { ...rows, status, playlists: recentPlaylists(state.playlists), performerMap, retry: () => setAttempt((n) => n + 1) };
 }

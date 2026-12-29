@@ -2,7 +2,7 @@
 // What plays next, and where it came from. Tap a song to go to it, or take one out.
 
 import { useRouter } from "expo-router";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePlayer } from "@acharyasongs/client";
@@ -11,13 +11,16 @@ import { space } from "@acharyasongs/tokens";
 
 import AppText from "../src/components/AppText";
 import CoverArt from "../src/components/CoverArt";
+import IconButton from "../src/components/IconButton";
 import ListRow, { PICTURE_SIZE } from "../src/components/ListRow";
 import Notice from "../src/components/Notice";
+import { useTheme } from "../src/theme/useTheme";
 
 function QueueScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { queue, jumpToIndex, removeFromQueue } = usePlayer();
+  const { colors } = useTheme();
+  const { queue, current, jumpToIndex, removeFromQueue } = usePlayer();
   const first = queue.index + 1;
   const source = queue.source && describeSource(queue.source);
 
@@ -37,19 +40,22 @@ function QueueScreen() {
               jumpToIndex(first + index);
               router.back();
             }}
-            trailing={
-              <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${title} from the queue`} onPress={() => removeFromQueue(first + index)} style={styles.remove}>
-                <AppText variant="caption" tone="muted">Remove</AppText>
-              </Pressable>
-            }
+            action="button"
+            trailing={<IconButton icon="close" size={18} color={colors.muted} label={`Remove ${title} from the queue`} onPress={() => removeFromQueue(first + index)} />}
           />
         );
       }}
-      ListHeaderComponent={source ? (
-        <View style={styles.source}>
-          <AppText tone="muted">{source.from}{source.name && <AppText> · {source.name}</AppText>}</AppText>
-        </View>
-      ) : undefined}
+      ListHeaderComponent={
+        <>
+          {current && (
+            <>
+              <AppText variant="h2" accessibilityRole="header" style={styles.heading}>Now playing</AppText>
+              <ListRow active picture={<CoverArt slug={current.songSlug} theme={current.theme} size={PICTURE_SIZE} />} title={stripLeadingNumber(current.songTitle)} subtitle={current.recording.performerName} onPress={() => router.back()} />
+            </>
+          )}
+          <AppText variant="h2" accessibilityRole="header" style={styles.heading}>{source?.name ? `Next from ${source.name}` : "Next"}</AppText>
+        </>
+      }
       ListEmptyComponent={<Notice message="Nothing queued after this." />}
       contentContainerStyle={{ paddingBottom: insets.bottom + space(4) }}
     />
@@ -57,8 +63,7 @@ function QueueScreen() {
 }
 
 const styles = StyleSheet.create({
-  source: { paddingHorizontal: space(4), paddingBottom: space(3) },
-  remove: { minHeight: space(12), justifyContent: "center", paddingHorizontal: space(2) },
+  heading: { paddingHorizontal: space(4), paddingTop: space(4), paddingBottom: space(2) },
 });
 
 export default QueueScreen;

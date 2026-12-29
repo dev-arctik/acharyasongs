@@ -1,18 +1,40 @@
 // apps/mobile/src/features/player/PlayCollectionButton.tsx
-// "Play this whole thing": saved songs, a singer's songs, an acarya's works. How the queue is built lives in the shared usePlayCollection.
+// Shuffle and the round Play button, side by side at the top of every list that can be played. While that list is playing, Play is Pause.
 
-import { usePlayCollection, type PlayCollectionOptions } from "@acharyasongs/client";
+import { StyleSheet, View } from "react-native";
 
-import Button from "../../components/Button";
+import type { PlayCollection } from "@acharyasongs/client";
+import { space } from "@acharyasongs/tokens";
 
-interface Props extends PlayCollectionOptions {
-  label?: string;
+import IconButton from "../../components/IconButton";
+import { useTheme } from "../../theme/useTheme";
+import ShuffleButton from "./ShuffleButton";
+
+interface Props {
+  play: PlayCollection;
+  /** What it plays, for a screen reader. */
+  name: string;
 }
 
-function PlayCollectionButton({ label = "Play", ...collection }: Props) {
-  const { start, busy, canPlay } = usePlayCollection(collection);
-  if (!canPlay) return null;
-  return <Button label={busy ? "Starting…" : label} disabled={busy} onPress={() => void start()} />;
+function PlayCollectionButton({ play, name }: Props) {
+  const { colors } = useTheme();
+  if (!play.canPlay) return null;
+  return (
+    <View style={styles.row}>
+      <ShuffleButton />
+      <IconButton
+        icon={play.playing ? "pause" : "play"}
+        label={`${play.playing ? "Pause" : "Play"} ${name}`}
+        busy={play.busy}
+        disabled={play.busy}
+        onPress={play.press}
+        size={26}
+        disc={{ color: colors.accent, diameter: space(14) }}
+      />
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({ row: { flexDirection: "row", alignItems: "center", gap: space(2) } });
 
 export default PlayCollectionButton;

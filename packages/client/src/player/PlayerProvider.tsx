@@ -10,11 +10,11 @@ import {
 
 import {
   classifyListen, cycleRepeat, listenedInTick, emptyQueue, endTrack, extendQueue as extendQueueIn, hasNext, jumpTo, playNext as playNextIn,
-  addToQueue as addToQueueIn, previousQueue, queueCurrent, removeAt, setShuffle, skipNext, startQueue,
-  type ListenEnd, type ListenOutcome, type Queue, type QueueItem, type QueueSource, type QueueStep, type RepeatMode,
+  addToQueue as addToQueueIn, previousQueue, queueCurrent, removeAt, setShuffle, skipNext, startQueue, switchVoice,
+  type ListenEnd, type ListenOutcome, type Queue, type QueueItem, type QueueSource, type QueueStep, type Recording, type RepeatMode,
 } from "@acharyasongs/core";
 
-import { corpusUrl } from "../data/corpus";
+import { songPictureUrl } from "../data/covers";
 import type { AudioEngine, AudioEngineEvents, NowPlayingControls } from "./audioEngine";
 
 export type { QueueItem };
@@ -40,6 +40,8 @@ export interface PlayerApi {
   skipBy: (seconds: number) => void;
   seek: (seconds: number) => void;
   jumpToIndex: (i: number) => void;
+  /** The song playing now, sung by someone else. The queue behind it stays. */
+  switchVoice: (recording: Recording) => void;
   queueNext: (item: QueueItem) => void;
   queueLast: (item: QueueItem) => void;
   /** The next batch of a Play all that is still loading; ignored if the listener has since started something else. */
@@ -48,6 +50,7 @@ export interface PlayerApi {
   isQueueFrom: (source: QueueSource) => boolean;
   removeFromQueue: (i: number) => void;
   toggleRepeat: () => void;
+  /** Shuffle is a mode, like repeat: it stays as the listener left it when something else starts. */
   toggleShuffle: () => void;
   setSleep: (s: Sleep) => void;
   stop: () => void;
@@ -187,11 +190,11 @@ export function PlayerProvider({ engine, nowPlaying, children, onPlayed, onListe
   }, [currentUrl, starts]);
 
   const playQueue = useCallback((items: QueueItem[], source: QueueSource | null, startAt = 0) => {
-    step((q) => ({ queue: startQueue(items, source, q.repeat, startAt), play: items.length > 0 }));
+    step((q) => ({ queue: startQueue(items, source, q.repeat, startAt, q.shuffled), play: items.length > 0 }));
   }, [step]);
 
   const playItem = useCallback((item: QueueItem, source: QueueSource | null = null) => {
-    step((q) => ({ queue: startQueue([item], source ?? { kind: "song", label: item.songTitle }, q.repeat), play: true }));
+    step((q) => ({ queue: startQueue([item], source ?? { kind: "song", label: item.songTitle }, q.repeat, 0, q.shuffled), play: true }));
   }, [step]);
 
   const resume = useCallback(() => {
@@ -262,8 +265,8 @@ export function PlayerProvider({ engine, nowPlaying, children, onPlayed, onListe
         title: current.songTitle,
         artist: current.recording.performerName,
         album: current.bookName ?? "AcharyaSongs",
-        // The same lyric-derived artwork the app shows, so the lock screen is not a blank square.
-        artworkUrl: corpusUrl(`art/${current.theme ?? "default"}.jpg`),
+        // The same picture the app shows.
+        artworkUrl: songPictureUrl(current.songSlug, current.theme),
       },
       // Play and pause are separate on purpose: a headset "pause" arriving while already paused used to go through toggle() and start playback.
       { play: resume, pause, stop, next: hasNext(queue) ? next : null, previous, seek, skipBy },
@@ -375,6 +378,7 @@ export function PlayerProvider({ engine, nowPlaying, children, onPlayed, onListe
       skipBy,
       seek,
       jumpToIndex: (i) => step((q) => ({ queue: jumpTo(q, i), play: i >= 0 && i < q.items.length })),
+      switchVoice: (recording) => setQueue((q) => switchVoice(q, recording)),
       queueNext: (item) => setQueue((q) => playNextIn(q, item)),
       queueLast: (item) => setQueue((q) => addToQueueIn(q, item)),
       extendQueue: (items, source) => setQueue((q) => extendQueueIn(q, items, source)),

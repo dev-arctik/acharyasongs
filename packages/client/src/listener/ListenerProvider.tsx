@@ -8,9 +8,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
-  emptyListenerState, emptyPrefs, likingByPerformer, pruneTaste, recordListen, sanitizeListenerState, savedPerformerCounts,
+  addToPlaylist, createPlaylist, deletePlaylist, emptyListenerState, emptyPrefs, likingByPerformer, pruneTaste, recordListen, removeFromPlaylist, renamePlaylist, sanitizeListenerState, savedPerformerCounts,
   similarityBoosts, tasteScores,
-  type ListenOutcome, type ListenerPrefs, type ListenerState,
+  type ListenOutcome, type ListenerPrefs, type ListenerState, type Playlist,
 } from "@acharyasongs/core";
 
 import { loadSongsByPerformer } from "../data/corpus";
@@ -28,6 +28,12 @@ interface ListenerApi {
   toggleFollowComposer: (id: string) => void;
   isLiked: (slug: string) => boolean;
   toggleLike: (slug: string, performerIds: readonly string[]) => void;
+  /** Makes a playlist and returns its id, so the app can open it. A blank name gets a numbered one. */
+  newPlaylist: (name: string, songSlugs?: readonly string[]) => string;
+  renamePlaylist: (id: string, name: string) => void;
+  deletePlaylist: (id: string) => void;
+  addToPlaylist: (id: string, songSlug: string) => void;
+  removeFromPlaylist: (id: string, songSlug: string) => void;
   /** Playback actually started: feeds "recently played". Says nothing about taste — that waits for noteListen. */
   notePlayed: (performerId: string, songSlug?: string) => void;
   /** A play has ended and been classified (core classifyListen): the only thing that teaches the app what the listener likes. */
@@ -77,6 +83,17 @@ export function ListenerProvider({ store, children }: Props) {
     });
   }, []);
 
+  const editPlaylists = useCallback((edit: (list: Playlist[]) => Playlist[]) => {
+    setState((s) => ({ ...s, playlists: edit(s.playlists) }));
+  }, []);
+
+  const newPlaylist = useCallback((name: string, songSlugs: readonly string[] = []) => {
+    const now = new Date();
+    const id = `${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    editPlaylists((list) => createPlaylist(list, { id, name, songSlugs, now }));
+    return id;
+  }, [editPlaylists]);
+
   const notePlayed = useCallback((performerId: string, songSlug?: string) => {
     setState((s) => ({
       ...s,
@@ -122,10 +139,15 @@ export function ListenerProvider({ store, children }: Props) {
       toggleFollowComposer,
       isLiked: (slug) => state.likedSongSlugs.includes(slug),
       toggleLike,
+      newPlaylist,
+      renamePlaylist: (id, name) => editPlaylists((list) => renamePlaylist(list, id, name, new Date())),
+      deletePlaylist: (id) => editPlaylists((list) => deletePlaylist(list, id)),
+      addToPlaylist: (id, slug) => editPlaylists((list) => addToPlaylist(list, id, slug, new Date())),
+      removeFromPlaylist: (id, slug) => editPlaylists((list) => removeFromPlaylist(list, id, slug, new Date())),
       notePlayed,
       noteListen,
     }),
-    [state, prefs, toggleFollowPerformer, toggleFollowComposer, toggleLike, notePlayed, noteListen],
+    [state, prefs, toggleFollowPerformer, toggleFollowComposer, toggleLike, newPlaylist, editPlaylists, notePlayed, noteListen],
   );
 
   return <ListenerContext.Provider value={api}>{children}</ListenerContext.Provider>;

@@ -26,12 +26,11 @@ const SongsRoute = lazy(() => import("./routes/SongsRoute"));
 const LibraryRoute = lazy(() => import("./routes/LibraryRoute"));
 const BooksRoute = lazy(() => import("./routes/BooksRoute"));
 const BookRoute = lazy(() => import("./routes/BookRoute"));
+const CollectionRoute = lazy(() => import("./routes/CollectionRoute"));
 const PerformersRoute = lazy(() => import("./routes/PerformersRoute"));
 const PerformerRoute = lazy(() => import("./routes/PerformerRoute"));
 const ComposersRoute = lazy(() => import("./routes/ComposersRoute"));
 const ComposerRoute = lazy(() => import("./routes/ComposerRoute"));
-const ExploreRoute = lazy(() => import("./routes/ExploreRoute"));
-const MoodRoute = lazy(() => import("./routes/MoodRoute"));
 const CreditsRoute = lazy(() => import("./routes/CreditsRoute"));
 const UiKitRoute = lazy(() => import("./routes/UiKitRoute"));
 const NotFoundRoute = lazy(() => import("./routes/NotFoundRoute"));
@@ -74,12 +73,11 @@ function Shell() {
               <Route path="/library" element={<LibraryRoute />} />
               <Route path="/books" element={<BooksRoute />} />
               <Route path="/books/:bookId" element={<BookRoute />} />
+              <Route path="/collections/:collectionId" element={<CollectionRoute />} />
               <Route path="/performers" element={<PerformersRoute />} />
               <Route path="/performers/:performerId" element={<PerformerRoute />} />
               <Route path="/composers" element={<ComposersRoute />} />
               <Route path="/composers/:composerId" element={<ComposerRoute />} />
-              <Route path="/explore" element={<ExploreRoute />} />
-              <Route path="/explore/:theme" element={<MoodRoute />} />
               <Route path="/credits" element={<CreditsRoute />} />
               <Route path="/ui-kit" element={<UiKitRoute />} />
               <Route path="*" element={<NotFoundRoute />} />

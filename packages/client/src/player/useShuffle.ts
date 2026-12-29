@@ -1,5 +1,5 @@
 // packages/client/src/player/useShuffle.ts
-// One way to shuffle any pool of songs — everything, a mood, the listener's singers — so every shuffle button on every page leans toward the listener's taste the same way.
+// One way to shuffle any pool of songs — everything, or the listener's singers — so every shuffle button on every page leans toward the listener's taste the same way.
 // The draw itself is core drawShuffle; this hook gathers the data it needs and starts the queue. Opening the first song's lyrics is left to the app, since each has its own navigation.
 
 import { useState } from "react";

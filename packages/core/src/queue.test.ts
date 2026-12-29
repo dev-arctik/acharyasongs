@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   addToQueue, advanceQueue, cycleRepeat, emptyQueue, endTrack, extendQueue, hasNext, jumpTo, moveItem,
-  playNext, previousQueue, queueCurrent, queueUpNext, removeAt, setShuffle, skipNext, startQueue,
-  type QueueItem,
+  playNext, previousQueue, queueCurrent, queueUpNext, removeAt, sameSource, setShuffle, skipNext, startQueue, switchVoice,
+  type Queue, type QueueItem,
 } from "./queue.js";
 import type { Recording } from "./types.js";
 
@@ -225,6 +225,44 @@ describe("editing a shuffled queue (B10, S2)", () => {
     const at2 = jumpTo(twice, 2);
     const off = setShuffle(setShuffle(at2, true, () => 0), false);
     expect(off.index).toBe(2);
+  });
+});
+
+describe("a queue that starts shuffled", () => {
+  const at = (slug: string, place: number): QueueItem => ({ ...item(slug), place });
+  const source = { kind: "playlist", label: "Mine" } as const;
+  const slugs = (q: Queue) => q.items.map((i) => i.songSlug);
+
+  it("goes back to the collection's own order when shuffle is turned off, still on the song playing", () => {
+    const q = setShuffle(startQueue([at("c", 2), at("a", 0), at("b", 1)], source, "off", 0, true), false);
+    expect(slugs(q)).toEqual(["a", "b", "c"]);
+    expect(q.index).toBe(2);
+  });
+
+  it("puts songs that load later in their own places, whether shuffle is still on or not", () => {
+    const q = startQueue([at("c", 2), at("a", 0)], source, "off", 0, true);
+    const later = [at("d", 3), at("b", 1)];
+    expect(slugs(setShuffle(extendQueue(q, later, source), false))).toEqual(["a", "b", "c", "d"]);
+    const off = extendQueue(setShuffle(q, false), later, source);
+    expect(slugs(off)).toEqual(["a", "b", "c", "d"]);
+    expect(queueCurrent(off)!.songSlug).toBe("c");
+  });
+
+  it("knows the same collection again, and tells two of one name apart", () => {
+    expect(sameSource({ ...source, id: "1" }, { ...source, id: "1" })).toBe(true);
+    expect(sameSource({ ...source, id: "1" }, { ...source, id: "2" })).toBe(false);
+    expect(sameSource({ ...source, id: "1" }, { ...source, id: "1", label: "Renamed" })).toBe(true);
+    expect(sameSource(null, source)).toBe(false);
+  });
+});
+
+describe("switchVoice", () => {
+  it("changes who sings the current song and nothing else, shuffled or not", () => {
+    const q = setShuffle(jumpTo(q3(), 1), true, () => 0);
+    const other = switchVoice(q, rec("b2"));
+    expect(queueCurrent(other)!.recording.id).toBe("b2");
+    expect(other.items.map((i) => i.songSlug)).toEqual(q.items.map((i) => i.songSlug));
+    expect(queueCurrent(setShuffle(other, false))!.recording.id).toBe("b2");
   });
 });
 

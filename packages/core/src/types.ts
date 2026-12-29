@@ -85,6 +85,8 @@ export interface Verse {
   text: string;
   /** False when the source gave no number and we assigned one positionally. */
   numbered: boolean;
+  /** Where the verse stands in scripture, "SB 1.8.18". Shown instead of the number, because that is how a verse is known and looked up. */
+  ref?: string;
 }
 
 /** The English rendering of the verse sharing the same number. */
@@ -107,7 +109,10 @@ import type { SimilarityBoost } from "./similarity.js";
 export type SongLanguage = "bengali" | "sanskrit" | "odia" | "hindi" | "unknown";
 
 /** Which source region a song came from. Determines what fields it can have. */
-export type SongOrigin = "standalone" | "book" | "prabhupada";
+export type SongOrigin = "standalone" | "book" | "prabhupada" | "scripture";
+
+/** A prayer is spoken by someone in scripture; slokas are a set of verses to learn, such as a chapter of the Gita. Both are kept out of anything the app plays unasked. */
+export type SongKind = "song" | "prayer" | "slokas";
 
 /** Position of a song inside one of the collected songbooks. */
 export interface BookRef {
@@ -129,6 +134,11 @@ export interface Song {
   composerName: string | null;
   book: BookRef | null;
   origin: SongOrigin;
+  kind: SongKind;
+  /** Where it comes from in scripture ("SB 1.8.18-43"), or who compiled it. */
+  reference: string | null;
+  /** The slug of the same song with recordings, when this text had none of its own and borrows them. See sameWords.ts. */
+  recordedAs: string | null;
   language: SongLanguage;
   verses: Verse[];
   translation: TranslationLine[];
@@ -148,11 +158,30 @@ export interface SongSummary {
   title: string;
   composerName: string | null;
   bookName: string | null;
+  kind: SongKind;
+  reference: string | null;
+  recordedAs: string | null;
   /** First line of the first verse — what a search result shows under the title. */
   incipit: string;
   hasAudio: boolean;
   recordingCount: number;
   theme: SongTheme;
+}
+
+/** A ready-made list the tradition already uses, such as the songs of the temple day. Taken from the source, never made up here. */
+export interface Collection {
+  id: string;
+  name: string;
+  /** One line about it. */
+  about: string;
+  /** `title` is "" where the list needs no headings. */
+  sections: { title: string; songs: CollectionEntry[] }[];
+}
+
+export interface CollectionEntry {
+  slug: string;
+  /** What devotees call it, where that is not its title: "Mangal Arati" is Samsara Davanala. */
+  label?: string;
 }
 
 export interface Chapter {
