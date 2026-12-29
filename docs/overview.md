@@ -14,10 +14,11 @@ the primary object, search actually works, and the player keeps playing while yo
 
 **Status as of 2026-12-29:** The web app is feature-complete.
 All six build-brief phases are done, plus a polish pass (singer and acarya biographies and portraits, lyric-derived theme artwork, an Acaryas index), a bug-fix pass from tester and developer sessions, a listening model that learns taste from real listens, a home dashboard with Explore by mood, and a painted cover for every playable song.
-The working repo is private on GitHub (`dev-arctik/acharyasongs`), and the code is published as a snapshot to `dev-arctik/acharyasongs-app`; `pnpm extract` produces the full corpus in `packages/corpus/data/`, `pnpm typecheck` is clean, and `packages/core` has 265 passing tests (19 files) and `packages/tokens` has 8.
+The repo is public on GitHub (`dev-arctik/acharyasongs`), and all work and releases happen there; `pnpm extract` produces the full corpus in `packages/corpus/data/`, `pnpm typecheck` is clean, and `packages/core` has 272 passing tests (20 files) and `packages/tokens` has 8.
 What remains is mostly decisions: licensing, audio hosting, content scope and corpus distribution (§5, §6).
 Beyond those there are the open parsing follow-ups under OPEN #1.
 The Android app in `apps/mobile` is functionally complete for a first test build, tested on an emulator only, and not yet released.
+Its public build carries the original lyrics without English translations (§4).
 The code both apps share is now in `packages/client` and `packages/tokens`, and the repo has an MIT `LICENSE` and a `CONTRIBUTING.md`.
 The Android app will be open source on GitHub, never on the Play Store, and updated from GitHub Releases ([plan](planning/mobile-app.md)).
 Commands and working rules are in the root `CLAUDE.md`.
@@ -33,12 +34,12 @@ pnpm monorepo, `pnpm@9.12.0`, workspaces `apps/*` and `packages/*` (`pnpm-worksp
 
 | Path | Role | Actual state |
 |---|---|---|
-| `packages/core` | Types, verse pairing, preference ordering, grouping, search, queue, themes, diacritic folding. Pure TS, no React. | Complete and tested (265 tests in 19 files). Modules: `ordering`, `pairing`, `queue`, `grouping`, `search`, `recordings`, `themes`, `slug`, `diacritics`, `taste`, `similarity`, `explore`, `persisted`, `count`, `home`, `tiles`, `credits`, `lookup`, `neighbours`, `artwork`, `releases`, `text`, plus `types` |
+| `packages/core` | Types, verse pairing, preference ordering, grouping, search, queue, themes, diacritic folding. Pure TS, no React. | Complete and tested (272 tests in 20 files). Modules: `ordering`, `pairing`, `queue`, `grouping`, `search`, `recordings`, `themes`, `slug`, `diacritics`, `taste`, `similarity`, `explore`, `persisted`, `count`, `home`, `tiles`, `credits`, `lookup`, `neighbours`, `artwork`, `releases`, `text`, `lyricsOnly`, plus `types` |
 | `packages/client` | The React layer both apps share: corpus loading, `useAsync`, painted covers, listener state, reading preferences, the player, shuffle and collection play | Complete and used by the web app. Platform differences come in through `KeyValueStore` (`src/storage.ts`), `AudioEngine` and `NowPlayingControls` (`src/player/audioEngine.ts`) |
 | `packages/tokens` | Palette, colour roles, type scale, corner sizes and spacing as TypeScript in hex, for React Native | Complete; a test fails if it and `apps/web/src/styles/tokens.css` drift apart |
-| `packages/corpus` | Extract script, painted covers, singer portraits (`singers/`) and theme art (`art/`); writes `data/` | `extract.ts` is complete; it publishes the covers, portraits and theme art into `data/` beside the JSON and writes `covers.json`. `singers.ts` and `acaryas.ts` hold the researched biographies and photo credits that are merged in at extract time |
+| `packages/corpus` | Extract script, painted covers, singer portraits (`singers/`) and theme art (`art/`); writes `data/` | `extract.ts` is complete; it publishes the covers, portraits and theme art into `data/` beside the JSON and writes `covers.json`; it also writes `data-lyrics-only/` for the public app. `singers.ts` and `acaryas.ts` hold the researched biographies and photo credits that are merged in at extract time |
 | `apps/web` | React 19 + Vite + Tailwind v4 + React Router 7 | A working app: 15 routes plus a not-found catch-all (`apps/web/src/App.tsx:70-85`), a persistent player, listener state, `/ui-kit`. Component folders follow the kit (`actions`, `communication`, `containment`, `navigation`, `selection`, ...), with `features/` for player, reader, search, shared, song and verse, and the web adapters in `src/platform/` (`webAudio.ts`, `webNowPlaying.ts`, `webStorage.ts`) |
-| `apps/mobile` | Android app: Expo React Native, released through GitHub | Functionally complete for a first test build: Home, Songs, Search and Library tabs, the player and queue, and update checks. How to run and release it is in `apps/mobile/README.md`; see also [the plan](planning/mobile-app.md) |
+| `apps/mobile` | Android app: Expo React Native, released through GitHub | Functionally complete for a first test build: Home, Songs, Search and Library tabs, the player and queue, and update checks. Its public build has no translations. How to run and release it is in `apps/mobile/README.md`; see also [the plan](planning/mobile-app.md) |
 
 Tooling, as pinned in the package files: pnpm 9.12.0 (`package.json:6`), react-router `^7.18.7`, vite `^6.4.6`, tailwindcss `^4.3.3` (`apps/web/package.json`), vitest `^4.1.12` (`packages/core/package.json`).
 The kit-convention check is `pnpm lint:kit` (`package.json:13`, which runs the web skill's `scripts/audit.sh` over `apps/web/src` and `packages/client/src`); it was renamed from `audit` so it no longer shadows `pnpm audit`.
@@ -301,6 +302,7 @@ All 458 playable songs have a hand-briefed, generated painting.
 
 - `packages/corpus/covers/<slug>.jpg`: 458 files, one per playable song, 768px square JPEG, committed because they are our own work and cannot be regenerated byte for byte.
 - `packages/corpus/covers/briefs/<slug>.txt`: the prompt for each cover, written after reading the song's translation.
+  The briefs are gitignored and kept on the owner's computer.
   Sections are USE, MEANING, SUBJECT, COMPOSITION, MOOD/PALETTE, then a STYLE block shared by every brief.
 - The extract copies covers into `data/covers/` and writes `data/covers.json`, the list of songs that have one (`packages/corpus/src/extract.ts:738-745`).
 - `useSongCover` (`packages/client/src/data/covers.ts:33`) fetches that list once and returns the cover URL or null; the web's `CoverArt.tsx:91,162` paints it over the song's theme art.
@@ -365,6 +367,7 @@ There are **73** performers after canonicalisation; the source carries about 100
 `by-performer.json`, `by-composer.json`, `performers.json`, `composers.json`, `covers.json`, `covers/<slug>.jpg` and one
 `songs/<slug>.json` per song to `packages/corpus/data/`, which `apps/web/public/data` symlinks to.
 It also copies the JPEGs in `packages/corpus/singers/` and `packages/corpus/art/` to `data/singers/` and `data/art/` (`extract.ts:747-751`), so both apps load every image from one base URL (`configureCorpus` and `corpusUrl` in `packages/client/src/data/corpus.ts`).
+It also writes lyrics-only copies of the song data to `packages/corpus/data-lyrics-only/`.
 
 ### Gaps between the model and the source
 
@@ -440,6 +443,12 @@ the original project, not redistributable", and points at this document as justi
 assertion is directionally consistent with the note, but it was written before anyone read the
 note. It is a reasonable default, not a finding.
 
+### What this means for the Android app
+
+The public APK carries no English translations.
+`packages/core/src/lyricsOnly.ts` removes translations, word meanings and the English found inside verse text, and `scripts/release.sh` stops if any translation is inside the APK.
+Permission is needed only to add them, after which setting `extra.includeTranslations` in `apps/mobile/app.json` to `true` is enough.
+
 ---
 
 ## 5. Open questions
@@ -478,8 +487,7 @@ numbers are in §2 (208 songs with no translation, 68 where counts disagree).
 **OPEN #2 — Commit the corpus, or fetch it at setup?** *Still open.* Currently gitignored
 (`packages/corpus/data/` and `.cache/` in `.gitignore`) on the provisional assumption that it is not
 redistributable. Depends entirely on §4. Public-domain lyrics could be committed even if
-translations cannot. The working repo is private and the public snapshot carries no corpus text;
-licensing of the corpus is unresolved.
+translations cannot. The repo is public and carries no corpus data; licensing of the corpus is unresolved.
 
 **OPEN #3 — The bundle URL is content-hash-pinned.** *Mitigated, not solved.* `extract.ts` caches
 the download to `packages/corpus/.cache/bundle.js` and checks it against the pinned SHA-256 from §2
@@ -524,7 +532,7 @@ The web app is feature-complete, so the remaining work is decisions and follow-u
 
 1. **Licensing and permission (§4).** Ask Bhanu Swami Maharaj for AcharyaSongs' own permission if
    sloka and prayer translations are ever wanted, and investigate where the bhajan translations came
-   from. The code is public as a snapshot in `dev-arctik/acharyasongs-app` and the working repo stays private; the first public APK release waits on this, because the APK carries the translations.
+   from. The repo is public, and the Android app ships without translations, so permission is needed only to add them.
 2. **Audio hosting (OPEN #5).** Choose between mirroring, self-hosting, asking, or prominent
    attribution before any public launch.
 3. **Content scope (OPEN #7).** Decide whether slokas, prayers, pranama mantras and astakams are in
@@ -533,7 +541,8 @@ The web app is feature-complete, so the remaining work is decisions and follow-u
    own.
 5. **Parsing follow-ups (OPEN #1).** The dropped songbook refrains, the Prabhupada lecture transcripts shown as verse 1, the `1-abhinna-madana` cut-off and the duplicate "(7)" in `sri-gurv-astaka-9`.
    Each needs the owner's approval of the rule before it is changed.
-6. **The Android app.** Test it on a real phone, then make the first release once the permissions are settled. Bundling everything but the recordings in the APK (69 MB) awaits the owner's confirmation.
+   The public Android app removes English found in verse text, so the lecture transcripts do not show there.
+6. **The Android app.** Test it on a real phone, then make the first release, which does not wait on translation permission. Bundling everything but the recordings in the APK awaits the owner's confirmation.
    Structure, build order, signing, releases and in-app updates are in [planning/mobile-app.md](planning/mobile-app.md).
 7. **SSR and discoverability,** only if the app goes public (see "Why not Next.js").
 

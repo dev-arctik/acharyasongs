@@ -17,7 +17,7 @@ pnpm --filter @acharyasongs/mobile android    # builds, installs and starts it o
 
 The first build compiles native code and takes several minutes. After that, `pnpm --filter @acharyasongs/mobile start` is enough unless a native library changes.
 
-In development the songs come from `packages/corpus/data` on your computer, through the same server as the code, so a rebuilt corpus shows up on reload. A release build carries them inside the APK instead: `scripts/pack-corpus.mjs` gathers them, with smaller covers, every time one is built. Only the recordings need a connection.
+In development the songs come from `packages/corpus/data` on your computer, through the same server as the code, so a rebuilt corpus shows up on reload. A release build carries them inside the APK instead, without the English translations unless `extra.includeTranslations` in `app.json` is true: `scripts/pack-corpus.mjs` gathers them, with smaller covers, every time one is built. Only the recordings need a connection.
 
 ## Where things live
 

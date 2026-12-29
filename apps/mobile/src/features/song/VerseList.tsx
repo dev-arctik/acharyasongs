@@ -9,6 +9,7 @@ import { pairSong, type Song } from "@acharyasongs/core";
 import { space } from "@acharyasongs/tokens";
 
 import AppText from "../../components/AppText";
+import { HAS_TRANSLATIONS } from "../../platform/appInfo";
 
 interface Props {
   song: Pick<Song, "verses" | "translation" | "glossary">;
@@ -18,12 +19,13 @@ function VerseList({ song }: Props) {
   const { prefs } = useReaderPrefs();
   const scale = Number(TEXT_SCALE[prefs.textSize]);
   const paired = pairSong(song);
+  const showTranslation = HAS_TRANSLATIONS && prefs.showTranslation;
 
-  if (paired.rows.length === 0) return <AppText tone="muted">This song has no verse text in the source.</AppText>;
+  if (paired.rows.length === 0) return <AppText tone="muted">{HAS_TRANSLATIONS ? "This song has no verse text in the source." : "There are no lyrics to show here."}</AppText>;
 
   return (
     <View style={styles.list}>
-      {paired.wholeSongTranslation && prefs.showTranslation && (
+      {paired.wholeSongTranslation && showTranslation && (
         <View style={styles.block}>
           <AppText variant="h3" tone="muted" accessibilityRole="header">Translation of the whole song</AppText>
           <AppText selectable variant="translation" tone="translation-ink" scale={scale}>{paired.wholeSongTranslation}</AppText>
@@ -36,7 +38,7 @@ function VerseList({ song }: Props) {
           {row.verse.numbered && <AppText variant="caption" tone="muted">{row.n}</AppText>}
           <AppText selectable variant="verse" tone="verse-ink" serif scale={scale}>{row.verse.text}</AppText>
           {prefs.showGlossary && row.glossary && <AppText selectable variant="caption" tone="muted" scale={scale}>{row.glossary.text}</AppText>}
-          {prefs.showTranslation && !paired.wholeSongTranslation && (
+          {showTranslation && !paired.wholeSongTranslation && (
             row.translation ? (
               <AppText selectable variant="translation" tone="translation-ink" scale={scale}>{row.translation.text}</AppText>
             ) : (
@@ -46,7 +48,7 @@ function VerseList({ song }: Props) {
         </View>
       ))}
 
-      {prefs.showTranslation && paired.orphanTranslations.length > 0 && (
+      {showTranslation && paired.orphanTranslations.length > 0 && (
         <View style={styles.block}>
           <AppText variant="h3" tone="muted" accessibilityRole="header">Further translation</AppText>
           {paired.orphanTranslations.map((t, i) => (

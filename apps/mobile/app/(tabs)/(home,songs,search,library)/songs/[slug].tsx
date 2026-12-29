@@ -18,6 +18,7 @@ import Skeleton from "../../../../src/components/Skeleton";
 import ReaderControls from "../../../../src/features/song/ReaderControls";
 import SingerStrip from "../../../../src/features/song/SingerStrip";
 import VerseList from "../../../../src/features/song/VerseList";
+import { HAS_TRANSLATIONS } from "../../../../src/platform/appInfo";
 import { useTheme } from "../../../../src/theme/useTheme";
 
 const COVER_SIZE = 200;
@@ -61,7 +62,7 @@ function SongScreen() {
   };
   const about = [
     data.recordings.length > 0 && countOf(data.recordings.length, "recording"),
-    data.translationMissing && "lyrics only",
+    HAS_TRANSLATIONS && data.translationMissing && "lyrics only",
   ].filter(Boolean).join(" · ");
 
   return (

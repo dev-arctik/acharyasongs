@@ -35,7 +35,8 @@ Installed copies therefore have to find new versions themselves and install them
 | Platform | Android only |
 | Stack | Expo SDK 58, Expo Router, expo-audio |
 | Shared code | `packages/core`, `packages/client`, `packages/tokens` |
-| Visibility | The code is published to [dev-arctik/acharyasongs-app](https://github.com/dev-arctik/acharyasongs-app) as a snapshot, the working repo `dev-arctik/acharyasongs` stays private, and no APK is public yet |
+| Repository | One public repo, [dev-arctik/acharyasongs](https://github.com/dev-arctik/acharyasongs), where all work and releases happen |
+| Translations | The public app has no English translations until there is permission to include them |
 | Attribution | The app and the README say it is inspired by Vaishnava Songs |
 
 iPhone apps cannot be installed or updated from GitHub the way Android apps can, so iPhone listeners use the web app.
@@ -81,7 +82,8 @@ Two constraints shaped the phone side:
 ### Current state
 
 The app on the `feat/mobile-app` branch is functionally complete for a first test build, with package id `com.acharyasongs.app`.
-No public release has been made; test builds go to the private repo's Releases page as pre-releases.
+The first public version is 0.2.0, `versionCode` 3.
+No release has been made.
 The owner created the signing key on 2026-12-29; it is kept outside the repo and backed up by the owner.
 
 It was tested on an emulator with a release-mode APK signed by the debug key, and not yet on a real phone:
@@ -102,16 +104,21 @@ It replaces the earlier proposal to load covers from the public repo's GitHub Pa
 
 | Content | Where it lives |
 |---|---|
-| Song text, search indexes, portraits, theme art | Inside the APK |
+| Original lyrics, search indexes, portraits, theme art | Inside the APK |
+| English translations and word meanings | Left out while `extra.includeTranslations` is `false` |
 | Painted covers, resized from 768px to 640px (about 31 MB, from 118 MB) | Inside the APK |
 | Recordings | Always streamed |
 
-The arm64 release APK is 69 MB (Hundi's, without content, is 57 MB).
+The arm64 release APK measured 69 MB with the translations inside (Hundi's, without content, is 57 MB).
 
 How it works:
 
 - `apps/mobile/plugins/withBundledCorpus.js` runs `apps/mobile/scripts/pack-corpus.mjs` on every release build, which packs `packages/corpus/data/` into the gitignored `apps/mobile/.corpus/`.
 - `pnpm extract` must have run first, because `packages/corpus/data/` is gitignored.
+  It also writes `packages/corpus/data-lyrics-only/`, which the packing script lays over the full corpus while translations are left out.
+- `packages/core/src/lyricsOnly.ts` removes translations, word meanings and the English found inside verse text, such as transcripts of talks and purports.
+- The app hides its translation controls through `HAS_TRANSLATIONS` in `apps/mobile/src/platform/appInfo.ts`.
+- Setting `extra.includeTranslations` in `apps/mobile/app.json` to `true` is all it takes once permission exists.
 - The covers are resized with `sips`, which only macOS has, so a build elsewhere packs them at full size.
 - `apps/mobile/src/platform/corpusSource.ts` reads `asset:///corpus` in a release and the Metro server on the Mac in development.
 
@@ -144,7 +151,7 @@ GitHub's latest release is the update feed and the download host, so there is no
 ### Rules
 
 - **FR-001:** On start, at most once per 24 hours, the app requests `https://api.github.com/repos/<owner>/<public repo>/releases/latest`.
-  The repository is `extra.releaseRepo` in `apps/mobile/app.json`, set to `dev-arctik/acharyasongs-app`, and while it is empty nothing is checked or offered.
+  The repository is `extra.releaseRepo` in `apps/mobile/app.json`, set to `dev-arctik/acharyasongs`, and while it is empty nothing is checked or offered.
 - **FR-002:** **Check for updates** runs the same check on demand and ignores the 24-hour limit.
 - **FR-003:** The `vX.Y.Z` tag is compared with the installed version.
 - **FR-004:** A newer version shows a banner with **Download** and **Skip this version**.
@@ -196,7 +203,8 @@ The runbook is in [apps/mobile/README.md](../../apps/mobile/README.md#release-it
 4. Stop unless the corpus has been extracted, then run `expo prebuild`.
 5. Build an `arm64-v8a` release APK, which packs the corpus.
 6. Verify the APK: a valid signature matching the pinned certificate fingerprint and not the debug key, the expected version and `versionCode`, only `arm64-v8a` libraries, and every song present.
-7. Push `main` and publish the public snapshot.
+   While translations are left out, it also reads the APK back and stops if any translation is inside.
+7. Push `main`.
 8. Create the GitHub Release with the APK, the notes and SHA-256 checksums.
 
 `--dry-run` stops before anything is pushed or published.
@@ -206,24 +214,20 @@ The arm64-only build does not install on 32-bit phones, and the release notes sa
 
 Every release in the public repo carries an APK, because `/releases/latest` is what the app reads.
 
-## Private repo and public snapshot
+## One public repo
 
-Development stays in this private repo.
-A separate public repo receives a snapshot of the committed tree without the private history, which `scripts/publish-public.sh` does as Hundi's does: one commit per release, authored with a GitHub noreply address, with the paths in `.publicignore` left out.
+All work and releases happen in the public repo `dev-arctik/acharyasongs`.
+The former private repo is kept read-only as a backup, `dev-arctik/acharyasongs-archive`.
 
-An audit of this repo gives the reasons:
+The painted covers, portraits, code, docs and MIT licence are public.
+No licence exists for 38 of the 50 portraits, which are used with attribution only; by the owner's decision they are published, each with its credit, and the credits page promises to take any down on request.
 
-| Finding | Handling |
-|---|---|
-| Personal email addresses are in the commit history | The history is never published |
-| 38 of 50 portraits are used with attribution only, without a licence | No licence exists for them; by the owner's decision they are published, each with its credit, and the credits page promises to take any down on request |
-| Tracked `playwright-screenshots/` files show lyrics and photos | Listed in `.publicignore` |
-| Short translation phrases appear in `packages/core/src/themes.test.ts`, `docs/overview.md` and some cover briefs | The cover briefs (`packages/corpus/covers/briefs`) are left out and the phrase in the test file is reworded; the overview is included |
+Git does not track these, which stay gitignored on the owner's computer:
 
-The painted covers, the code, the docs and the MIT licence are included.
-`docs/planning/singer-photo-worklist.json` is also left out.
-
-The extract reads `packages/corpus/singers/`, so a snapshot without portraits must still let `pnpm extract` run.
+- The corpus data
+- The cover briefs, `packages/corpus/covers/briefs/`
+- `playwright-screenshots/`
+- `docs/planning/singer-photo-worklist.json`
 
 ## Testing
 
@@ -241,6 +245,7 @@ The extract reads `packages/corpus/singers/`, so a snapshot without portraits mu
 |---|---|
 | Lost keystore | Offline backup before the first release |
 | Stored data becomes unreadable after an update | Only add fields, and keep the `persisted.ts` guards tolerant of old shapes |
+| Translations get into a public APK, which cannot be called back | `scripts/release.sh` reads the APK back and stops if any is inside |
 | A bad release | Android refuses a lower `versionCode`, so fix forward with a new release |
 | Google developer verification | See below |
 
@@ -261,18 +266,17 @@ Registration needs the signing key, which is one more reason never to lose it.
 
 These block the first public release, not development.
 
-- [ ] **Permission for the translations.** An APK containing them is redistribution, and no permission exists ([overview §4](../overview.md#4-corpus-provenance-and-licensing)).
+- [ ] **Permission for the translations.** It is needed only to add translations, so it does not block the first release ([overview §4](../overview.md#4-corpus-provenance-and-licensing)).
 - [ ] **Audio hosting.** Every recording is hotlinked from other people's hosts ([overview OPEN #5](../overview.md#5-open-questions)).
-- [x] **The public repo's name.** `dev-arctik/acharyasongs-app`.
+- [x] **The public repo's name.** `dev-arctik/acharyasongs`.
 - [x] **Portraits.** By the owner's decision, the 38 portraits that have no licence ship, each with its credit.
 - [ ] **Content delivery.** Is bundling everything but the recordings accepted, given that each update downloads it all again?
 - [x] **Signing key backup.** The owner confirmed on 2026-12-29 that the key and its password are backed up.
   A copy must also live off the build machine.
-- [ ] **Going public.** The code was published on 2026-12-29.
-  Only the APK is still open, because it carries the translations and no permission exists.
+- [x] **Going public.** The repo is public, and the APK ships without translations.
 - [ ] **Developer verification.** Not needed for the first release. Will the owner register a full account before the rules reach the listeners' countries in 2027?
 
 ## References
 
-- Hundi: `scripts/release.sh`, `scripts/publish-public.sh`, `hundi-reactnative/plugins/withReleaseSigning.js`, `hundi-reactnative/src/updates/`, `docs/deployment/tester-apk-build.md`
+- Hundi: `scripts/release.sh`, `hundi-reactnative/plugins/withReleaseSigning.js`, `hundi-reactnative/src/updates/`, `docs/deployment/tester-apk-build.md`
 - [docs/overview.md](../overview.md)

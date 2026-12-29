@@ -36,8 +36,9 @@ Run `typecheck`, `test` and `lint:kit` before every commit; all three must be cl
 ## Rules
 
 - **Logic lives in `packages/core`, with a test.** The web app composes; it never parses, sorts, scores or pairs. Web work follows the `acharyasongs-web` skill in `.claude/skills/` (kit primitives only, semantic tokens only, four states, one `<audio>` in `src/platform/webAudio.ts`).
-- **Never commit corpus text.** Song texts and translations are licensed to the source project; `packages/corpus/data/` stays gitignored. Painted covers and their briefs are our own work and are committed.
-- **Ask before adding or upgrading a dependency.** This repository stays private; the public `dev-arctik/acharyasongs-app` gets snapshots through `scripts/publish-public.sh`, and making anything public needs the user's yes each time.
+- **Never commit corpus text.** Song texts and translations are licensed to the source project; `packages/corpus/data/` and `data-lyrics-only/` stay gitignored. Painted covers are our own work and are committed; their briefs quote the translations, so they are gitignored and stay on the owner's computer.
+- **Ask before adding or upgrading a dependency.** This repository is public, so whatever is pushed is published: no personal email, song translations or keys in a commit.
+- **The public app carries no English translations** until their owners agree. `extra.includeTranslations` in `apps/mobile/app.json` decides it, `lyricsOnly.ts` in core removes them, and `scripts/release.sh` refuses an APK that still has any.
 - **The mobile app ships through GitHub Releases, never an app store.** Installed apps check GitHub for a newer version. The user's public `dev-arctik/hundi` repo is the pattern to follow.
 - **Docs under `docs/` are written through the `global-doc-master` agent.**
 - **Merging:** PRs into `main` use a merge commit (no squash or rebase), and branches are kept after merging unless the user asks to delete them.
@@ -63,7 +64,7 @@ How the app learns taste, all in `packages/core`:
 - `packages/corpus/covers/<slug>.jpg`: one per playable song, 768px square JPEG.
   - Resize with `sips -Z 768 -s format jpeg -s formatOptions 78`.
   - The extract copies covers into `data/covers/` and lists them in `covers.json`. `CoverArt` paints a cover over the song's theme art, so songs without one look as before.
-- `packages/corpus/covers/briefs/<slug>.txt`: the prompt for each cover, written after reading the song's translation.
+- `packages/corpus/covers/briefs/<slug>.txt` (gitignored): the prompt for each cover, written after reading the song's translation.
   - Sections: USE, MEANING, SUBJECT, COMPOSITION, MOOD/PALETTE, then the shared STYLE block.
   - Generated with the `codex-image-bridge` skill (1024x1024, 4–6 minutes each).
 - Content rules the user set:

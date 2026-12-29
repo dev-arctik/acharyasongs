@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/release.sh
-# One command to release the Android app: checks, builds the signed APK, verifies it, publishes the source snapshot and creates the GitHub Release that installed apps update from.
+# One command to release the Android app: checks, builds the signed APK, verifies it, pushes main and creates the GitHub Release that installed apps update from.
 # The version, versionCode and public repository come from apps/mobile/app.json; the signing key comes from ~/.gradle/gradle.properties through the withReleaseSigning plugin, and this script never reads it. Adapted from dev-arctik/hundi.
 # Usage: scripts/release.sh [--dry-run] <release-notes.md>   (--dry-run builds and verifies, then stops before anything leaves this computer; the notes are optional with it)
 
@@ -113,6 +113,22 @@ SONGS="$(grep -c '^assets/corpus/songs/' <<<"$CONTENTS" || true)"
 EXPECTED_SONGS="$(find packages/corpus/data/songs -type f | wc -l | tr -d ' ')"
 [[ "$SONGS" == "$EXPECTED_SONGS" ]] || fail "The APK carries $SONGS songs, expected $EXPECTED_SONGS."
 echo "Version $VERSION ($VERSION_CODE), $ABIS, $SONGS songs"
+if [[ "$(from_app_json extra.includeTranslations)" != "true" ]]; then
+  # Read back from the APK itself: a packing mistake would hand out translations that are not ours, and a published APK cannot be called back.
+  # "the", "of" and "with" occur in any English text and in none of the lyrics, so this does not lean on the rule that removed it.
+  TEXTS="$(mktemp -d)"
+  unzip -q "$APK" 'assets/corpus/*.json' -d "$TEXTS"
+  node -e '
+    const fs = require("fs"), dir = process.argv[1] + "/assets/corpus/", read = (f) => JSON.parse(fs.readFileSync(dir + f, "utf8"));
+    const english = /(^|[^\p{L}\p{M}])(the|of|with)(?![\p{L}\p{M}])/iu;
+    const bad = fs.readdirSync(dir + "songs").filter((f) => { const s = read("songs/" + f); return s.translation.length || s.glossary.length || s.verses.some((v) => english.test(v.text)); });
+    const index = read("search-fulltext.json"), field = index.fieldIds.translation;
+    if (Object.values(index.fieldLength).some((lengths) => lengths[field] > 1)) bad.push("search-fulltext.json");
+    if (read("index.json").some((s) => english.test(s.incipit))) bad.push("index.json");
+    if (bad.length) { console.error(bad.slice(0, 5).join("\n")); process.exit(1); }' "$TEXTS" || fail "The APK still carries English translations, in the files above."
+  rm -rf "$TEXTS"
+  echo "No translations inside"
+fi
 
 step "Preparing the download"
 DIST_DIR="${TMPDIR:-/tmp}/acharyasongs-dist/$TAG"
@@ -138,16 +154,13 @@ echo "$FINAL_NOTES"
 
 if ((DRY_RUN)); then
   step "Dry run finished. Nothing was published."
-  echo "A real run would now push $RELEASE_BRANCH, publish the source snapshot, and create release $TAG on ${PUBLIC_REPO:-the public repository} with the APK above."
+  echo "A real run would now push $RELEASE_BRANCH and create release $TAG on ${PUBLIC_REPO:-the public repository} with the APK above."
   exit 0
 fi
 
 step "Pushing $RELEASE_BRANCH"
 git push origin "$RELEASE_BRANCH"
 
-step "Publishing the source snapshot"
-scripts/publish-public.sh "AcharyaSongs $TAG"
-
 step "Creating the GitHub Release"
-gh release create "$TAG" "$ASSET" -R "$PUBLIC_REPO" --target main --title "AcharyaSongs $TAG" --notes-file "$FINAL_NOTES" --latest
+gh release create "$TAG" "$ASSET" -R "$PUBLIC_REPO" --target "$(git rev-parse HEAD)" --title "AcharyaSongs $TAG" --notes-file "$FINAL_NOTES" --latest
 echo "Released: https://github.com/$PUBLIC_REPO/releases/tag/$TAG"

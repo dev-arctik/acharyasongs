@@ -21,7 +21,7 @@ export const CREDIT_SECTIONS: readonly CreditSection[] = [
     paragraphs: [[
       "AcharyaSongs is inspired by ",
       { text: "Vaishnava Songs", url: "https://vsnectar.web.app" },
-      ", and the texts, transliterations and translations come from its collection. The original lyrics of Bhaktivinoda Thakura, Narottama Dasa Thakura and the other acaryas are long in the public domain. The English translations are a separate matter and remain with their translators.",
+      ", and the song texts come from its collection. The original lyrics of Bhaktivinoda Thakura, Narottama Dasa Thakura and the other acaryas are long in the public domain. English translations, where a version of the app shows them, belong to their translators.",
     ]],
   },
   {

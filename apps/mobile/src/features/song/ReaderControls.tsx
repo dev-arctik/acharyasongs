@@ -7,6 +7,7 @@ import { useReaderPrefs, type TextSize } from "@acharyasongs/client";
 import { space } from "@acharyasongs/tokens";
 
 import Chip from "../../components/Chip";
+import { HAS_TRANSLATIONS } from "../../platform/appInfo";
 
 const SIZES: readonly { size: TextSize; label: string; name: string }[] = [
   { size: "s", label: "A−", name: "Small text" },
@@ -28,7 +29,7 @@ function ReaderControls({ hasGlossary }: Props) {
       {SIZES.map(({ size, label, name }) => (
         <Chip key={size} label={label} accessibilityLabel={name} selected={prefs.textSize === size} onPress={() => update({ textSize: size })} />
       ))}
-      <Chip label="Translation" selected={prefs.showTranslation} onPress={() => update({ showTranslation: !prefs.showTranslation })} />
+      {HAS_TRANSLATIONS && <Chip label="Translation" selected={prefs.showTranslation} onPress={() => update({ showTranslation: !prefs.showTranslation })} />}
       {hasGlossary && <Chip label="Word meanings" selected={prefs.showGlossary} onPress={() => update({ showGlossary: !prefs.showGlossary })} />}
       <Chip label="Day mode" selected={isDay} onPress={() => update({ theme: isDay ? "night" : "day" })} />
     </View>

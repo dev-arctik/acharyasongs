@@ -6,6 +6,7 @@ export * from "./pairing.js";
 export * from "./grouping.js";
 export * from "./search.js";
 export * from "./lookup.js";
+export * from "./lyricsOnly.js";
 export * from "./recordings.js";
 export * from "./releases.js";
 export * from "./queue.js";

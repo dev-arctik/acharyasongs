@@ -1,7 +1,0 @@
-# Paths left out of the public repository by scripts/publish-public.sh, one per line.
-# This file itself and the release scripts stay public: they hold no secrets, and they show how a release is made.
-docs/planning/singer-photo-worklist.json
-# Prompts for the covers. Many quote lines of the translations.
-packages/corpus/covers/briefs
-# Screenshots that show song texts and photographs.
-playwright-screenshots
