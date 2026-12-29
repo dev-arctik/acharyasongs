@@ -47,7 +47,7 @@ iPhone apps cannot be installed or updated from GitHub the way Android apps can,
 apps/mobile/
 ├── app/                 Expo Router screens, composition only
 ├── assets/              app icon (a lotus drawn for this app), the control icons and the silent clip the player uses
-├── modules/             app-installer, the app's own small Expo module that installs updates (planned for 0.3.1)
+├── modules/             app-installer, the app's own small Expo module that installs updates (since 0.3.1)
 ├── plugins/             what prebuild adds: the bundled corpus and release signing
 ├── scripts/             pack-corpus.mjs, which gathers what a release APK carries, and draw-icons.py
 └── src/
@@ -96,8 +96,9 @@ Two constraints shaped the phone side:
 ### Current state
 
 The app is on `main`, with package id `com.acharyasongs.app`.
-Version 0.3.0, `versionCode` 4, was [released publicly](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.3.0) on 2026-12-29, signed with the app's own key and without translations.
-It contains the Spotify-style redesign, listener playlists, prayers and slokas, the ready-made lists, borrowed recordings and grouped search.
+Version 0.3.1, `versionCode` 5, was [released publicly](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.3.1) on 2026-12-29, signed with the app's own key and without translations.
+It adds updating from inside the app.
+Version 0.3.0, `versionCode` 4, released the same day, contains the Spotify-style redesign, listener playlists, prayers and slokas, the ready-made lists, borrowed recordings and grouped search.
 The first public release was 0.2.0, `versionCode` 3, on the same day.
 The first release's public download was installed on an emulator, played a song, and its update check works against the real repo.
 The app has been tested on an emulator only, not yet on a real phone.
@@ -153,8 +154,8 @@ The update check must be in the first published APK, because a build without it 
 
 ## Update check
 
-This describes the `feat/in-app-update` branch, planned for 0.3.1 and not yet released.
-Version 0.3.0 and earlier check on start at most once every 24 hours and open the download in the browser.
+This applies from 0.3.1.
+Version 0.3.0 and earlier check on start at most once every 24 hours and open the download in the browser, so those users install 0.3.1 through the browser one last time.
 
 ```
   maintainer's Mac          public repo                  phone

@@ -14,11 +14,12 @@ the primary object, search actually works, and the player keeps playing while yo
 
 **Status as of 2026-12-29:** The web app is feature-complete.
 All six build-brief phases are done, plus a polish pass (singer and acarya biographies and portraits, lyric-derived theme artwork, an Acaryas index), a bug-fix pass from tester and developer sessions, a listening model that learns taste from real listens, a home dashboard, and a painted cover for every song with its own recordings (prayers and slokas have none yet).
-[Version 0.3.0](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.3.0) of the Android app, released on 2026-12-29, brings the Spotify-style redesign, the listener's own playlists, prayers and slokas, the source's ready-made lists, borrowed recordings and grouped search, and the mood pages are gone.
+[Version 0.3.1](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.3.1) of the Android app, the current release, adds updating from inside the app.
+[Version 0.3.0](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.3.0), released on 2026-12-29, brings the Spotify-style redesign, the listener's own playlists, prayers and slokas, the source's ready-made lists, borrowed recordings and grouped search, and the mood pages are gone.
 The repo is public on GitHub (`dev-arctik/acharyasongs`), and all work and releases happen there; `pnpm extract` produces the full corpus in `packages/corpus/data/`, `pnpm typecheck` is clean, and `packages/core` has 292 passing tests (23 files) and `packages/tokens` has 8.
 What remains is mostly decisions: licensing, audio hosting, content scope and corpus distribution (§5, §6).
 Beyond those there are the open parsing follow-ups under OPEN #1.
-The Android app in `apps/mobile` is at version 0.3.0, after a first public release, 0.2.0, on 2026-12-29, and has been tested on an emulator only, not yet on a real phone.
+The Android app in `apps/mobile` is at version 0.3.1, after a first public release, 0.2.0, on 2026-12-29, and has been tested on an emulator only, not yet on a real phone.
 Its public build carries the original lyrics without English translations (§4).
 The code both apps share is now in `packages/client` and `packages/tokens`, and the repo has an MIT `LICENSE` and a `CONTRIBUTING.md`.
 The Android app will be open source on GitHub, never on the Play Store, and updated from GitHub Releases ([plan](planning/mobile-app.md)).
@@ -40,7 +41,7 @@ pnpm monorepo, `pnpm@9.12.0`, workspaces `apps/*` and `packages/*` (`pnpm-worksp
 | `packages/tokens` | Palette, colour roles, type scale, corner sizes and spacing as TypeScript in hex, for React Native | Complete; a test fails if it and `apps/web/src/styles/tokens.css` drift apart |
 | `packages/corpus` | Extract script, painted covers, singer portraits (`singers/`) and theme art (`art/`); writes `data/` | `extract.ts` is complete; it publishes the covers, their page colours, portraits and theme art into `data/` beside the JSON and writes `covers.json` and `collections.json`; it also writes `data-lyrics-only/` for the public app. `singers.ts` and `acaryas.ts` hold the researched biographies and photo credits that are merged in at extract time; `collections.ts` names the source's ready-made lists, and `scripts/cover-colors.py` picks the page colours into `covers/colors.json` |
 | `apps/web` | React 19 + Vite + Tailwind v4 + React Router 7 | A working app: 14 routes plus a not-found catch-all (`apps/web/src/App.tsx:69-83`), a persistent player, listener state, `/ui-kit`. Component folders follow the kit (`actions`, `communication`, `containment`, `navigation`, `selection`, ...), with `features/` for player, reader, search, shared, song and verse, and the web adapters in `src/platform/` (`webAudio.ts`, `webNowPlaying.ts`, `webStorage.ts`) |
-| `apps/mobile` | Android app: Expo React Native, released through GitHub | Released as 0.3.0: Home, Songs, Search and Library tabs, the player and queue, playlists, prayers, ready-made lists and update checks. Its public build has no translations. How to run and release it is in `apps/mobile/README.md`; see also [the plan](planning/mobile-app.md) |
+| `apps/mobile` | Android app: Expo React Native, released through GitHub | Released as 0.3.1: Home, Songs, Search and Library tabs, the player and queue, playlists, prayers, ready-made lists and in-app updates. Its public build has no translations. How to run and release it is in `apps/mobile/README.md`; see also [the plan](planning/mobile-app.md) |
 
 Tooling, as pinned in the package files: pnpm 9.12.0 (`package.json:6`), react-router `^7.18.7`, vite `^6.4.6`, tailwindcss `^4.3.3` (`apps/web/package.json`), vitest `^4.1.12` (`packages/core/package.json`).
 The kit-convention check is `pnpm lint:kit` (`package.json:13`, which runs the web skill's `scripts/audit.sh` over `apps/web/src` and `packages/client/src`); it was renamed from `audit` so it no longer shadows `pnpm audit`.
@@ -556,7 +557,7 @@ The web app is feature-complete, so the remaining work is decisions and follow-u
 5. **Parsing follow-ups (OPEN #1).** The dropped songbook refrains, the Prabhupada lecture transcripts shown as verse 1, the `1-abhinna-madana` cut-off and the duplicate "(7)" in `sri-gurv-astaka-9`.
    Each needs the owner's approval of the rule before it is changed.
    The public Android app removes English found in verse text, so the lecture transcripts do not show there.
-6. **The Android app.** Version 0.3.0 is [released](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.3.0) and still needs a test on a real phone. Bundling everything but the recordings in the APK awaits the owner's confirmation.
+6. **The Android app.** Version 0.3.1, which updates from inside the app, is [released](https://github.com/dev-arctik/acharyasongs/releases/tag/v0.3.1) and still needs a test on a real phone. Bundling everything but the recordings in the APK awaits the owner's confirmation.
    Structure, build order, signing, releases and in-app updates are in [planning/mobile-app.md](planning/mobile-app.md).
 7. **SSR and discoverability,** only if the app goes public (see "Why not Next.js").
 
