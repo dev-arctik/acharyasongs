@@ -39,7 +39,7 @@ Run `typecheck`, `test` and `lint:kit` before every commit; all three must be cl
 - **Never commit corpus text.** Song texts and translations are licensed to the source project; `packages/corpus/data/` and `data-lyrics-only/` stay gitignored. Painted covers are our own work and are committed; their briefs quote the translations, so they are gitignored and stay on the owner's computer.
 - **Ask before adding or upgrading a dependency.** This repository is public, so whatever is pushed is published: no personal email, song translations or keys in a commit.
 - **The public app carries no English translations** until their owners agree. `extra.includeTranslations` in `apps/mobile/app.json` decides it, `lyricsOnly.ts` in core removes them, and `scripts/release.sh` refuses an APK that still has any.
-- **The mobile app ships through GitHub Releases, never an app store.** Installed apps check GitHub for a newer version. The user's public `dev-arctik/hundi` repo is the pattern to follow.
+- **The mobile app ships through GitHub Releases, never an app store.** Installed apps check GitHub for a newer version, download it themselves and open Android's Update screen (`modules/app-installer`, a small native module of our own). The user's public `dev-arctik/hundi` repo is the pattern to follow.
 - **Docs under `docs/` are written through the `global-doc-master` agent.**
 - **Merging:** PRs into `main` use a merge commit (no squash or rebase), and branches are kept after merging unless the user asks to delete them.
 

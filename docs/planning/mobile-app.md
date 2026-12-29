@@ -47,12 +47,13 @@ iPhone apps cannot be installed or updated from GitHub the way Android apps can,
 apps/mobile/
 ├── app/                 Expo Router screens, composition only
 ├── assets/              app icon (a lotus drawn for this app), the control icons and the silent clip the player uses
+├── modules/             app-installer, the app's own small Expo module that installs updates (planned for 0.3.1)
 ├── plugins/             what prebuild adds: the bundled corpus and release signing
 ├── scripts/             pack-corpus.mjs, which gathers what a release APK carries, and draw-icons.py
 └── src/
     ├── components/      shared presentation
     ├── features/        home, menu, navigation, people, player, playlist, search, song, updates
-    ├── platform/        storage, audio, corpus source, installed version
+    ├── platform/        storage, audio, corpus source, installed version, update installer
     └── theme/           current colours from packages/tokens
 ```
 
@@ -152,51 +153,69 @@ The update check must be in the first published APK, because a build without it 
 
 ## Update check
 
+This describes the `feat/in-app-update` branch, planned for 0.3.1 and not yet released.
+Version 0.3.0 and earlier check on start at most once every 24 hours and open the download in the browser.
+
 ```
-  maintainer's Mac                      public repo                 phone
-  ────────────────                      ───────────                 ─────
-  release script                                            on start (max once per 24 h)
-    checks, build, verify  ──publish──>  Release vX.Y.Z  <──GET /releases/latest──
-                                          signed APK         newer? show banner
-                                                             Download opens browser
-                                                             Android installs over old app
+  maintainer's Mac          public repo                  phone
+  ────────────────          ───────────                  ─────
+  release script                                  on every start, and on return
+    checks, build, verify ──publish──> Release <──GET /releases/latest── (at most hourly)
+                            vX.Y.Z               newer? show banner
+                            signed APK <──────── Update: download to cache (progress, Cancel)
+                                                 check SHA-256 and package name
+                                                 Android's Update screen ──> installed over old app
+
+                                                 no valid digest, or a failure ──> browser
 ```
 
 GitHub's latest release is the update feed and the download host, so there is no server to run.
+The app downloads and checks the file itself, but the listener confirms every update on Android's own screen, and Android refuses one that is not signed with the app's key.
 
 ### Rules
 
-- **FR-001:** On start, at most once per 24 hours, the app requests `https://api.github.com/repos/<owner>/<public repo>/releases/latest`.
+- **FR-001:** On every start, and on coming back to an app that is still open at most once an hour, the app requests `https://api.github.com/repos/<owner>/<public repo>/releases/latest`.
   The repository is `extra.releaseRepo` in `apps/mobile/app.json`, set to `dev-arctik/acharyasongs`, and while it is empty nothing is checked or offered.
-- **FR-002:** **Check for updates** runs the same check on demand and ignores the 24-hour limit.
+  After a 403 or 429 the app waits an hour (`refusedAt`) before checking by itself again, and even a start respects this.
+- **FR-002:** **Check for updates** runs the same check on demand and ignores both waits.
 - **FR-003:** The `vX.Y.Z` tag is compared with the installed version.
-- **FR-004:** A newer version shows a banner with **Download** and **Skip this version**.
+- **FR-004:** A newer version shows a banner with **Update** and the download size, and **Skip this version**.
 - **FR-005:** A found release is stored, so the banner survives a restart, and is cleared once the installed version catches up.
-- **FR-006:** **Download** opens the APK in the browser, and Android installs it over the old one, keeping follows, likes and taste.
-- **FR-007:** Only links under `https://github.com/<owner>/<public repo>/releases/` are ever opened, including links read back from storage.
-- **FR-008:** The request is a plain `GET` that sends nothing about the user.
+- **FR-006:** **Update** downloads the APK into the cache folder, showing progress and **Cancel**, and then opens Android's Update screen, which installs it over the old app, keeping follows, likes and taste.
+  - The APK's size and SHA-256 come from the GitHub asset's `size` and `digest`, and without a valid pair the banner shows **Download**, which opens the browser.
+  - The native module opens the Update screen only if the file's SHA-256 matches and its package name is the app's own, and Android itself enforces the signing key.
+  - The app holds `REQUEST_INSTALL_PACKAGES`, and Android asks the listener once to allow it, then forgets the update, so the app reopens it when they return.
+  - A downloaded APK is reused if the listener backs out of the Update screen, and is deleted once installed.
+  - After a failure the app offers **Try again** and **Use the browser**.
+- **FR-007:** Only links under `https://github.com/<owner>/<public repo>/releases/` are ever downloaded or opened, including links read back from storage.
+- **FR-008:** The check is a plain `GET` that sends nothing about the user.
 - **FR-009:** Automatic checks that are offline or fail stay silent.
 
 The check needs no login, so it works only once the repo holding the releases is public.
 A private repo answers 404, which Hundi's code treats as "up to date", so a misconfigured release would look healthy.
 The first release must be tested from a phone.
 
-| Response | Result | Counts toward the 24 hours |
-|---|---|---|
-| Newer release | Available | Yes |
-| Same or older release, or 404 | Up to date | Yes |
-| 403 or 429 (rate limit) | Failed | Yes, to back off |
-| Timeout, offline, other error, unreadable JSON | Failed | No |
+| Response | Result | Counts as a check | Holds back automatic checks |
+|---|---|---|---|
+| Newer release | Available | Yes | On return only, for an hour |
+| Same or older release, or 404 | Up to date | Yes | On return only, for an hour |
+| 403 or 429 (rate limit) | Failed | No, sets `refusedAt` | Starts and returns, for an hour |
+| Timeout, offline, other error, unreadable JSON | Failed | No | No |
 
 ### Where the code goes
 
 | Part | Location | Hundi source |
 |---|---|---|
-| Version comparison, release parsing, link checking, 24-hour rule | `packages/core`, with tests | `src/core/semver.ts`, `src/updates/releaseCheck.ts` |
-| Fetch with timeout, stored state, banner, manual check | `apps/mobile/src/features/updates/` (`updates.ts`, `UpdateBanner.tsx`, `UpdateCheck.tsx`) | `src/updates/useUpdateCheck.ts`, `src/components/UpdateBanner.tsx` |
+| Version comparison, release parsing, link and digest checking, check timing, size and progress figures | `packages/core`, with tests | `src/core/semver.ts`, `src/updates/releaseCheck.ts` |
+| Fetch with timeout, stored state, download and install flow, banner, manual check | `apps/mobile/src/features/updates/` (`updates.ts`, `UpdateAction.tsx`, `UpdateBanner.tsx`, `UpdateCheck.tsx`) | `src/updates/useUpdateCheck.ts`, `src/components/UpdateBanner.tsx` |
+| Download into the cache | `apps/mobile/src/platform/appInstaller.ts` | None |
+| SHA-256 and package name checks, Android's Update screen, the install permission | `apps/mobile/modules/app-installer/`, a small local Expo module that adds no new library | None |
 | Installed version and release repo | `apps/mobile/src/platform/appInfo.ts` | `src/updates/appVersion.ts` |
 
-Stored state holds the last check time, the found release and the skipped version, and is checked field by field on read like `packages/core/src/persisted.ts`.
+Stored state holds the last check time, the last refusal time, the found release and the skipped version, and is checked field by field on read like `packages/core/src/persisted.ts`.
+
+On an Android 15 emulator, a build labelled 0.2.9 updated itself to the public 0.3.0.
+The in-app update has not been verified on a real phone.
 
 ## Signing
 
@@ -250,7 +269,7 @@ Git does not track these, which stay gitignored on the owner's computer:
 - [ ] Unit: version comparison, including the `v` prefix and pre-release tags.
 - [ ] Unit: release parsing with a draft, a pre-release, no APK and malformed JSON.
 - [ ] Unit: link checking against other hosts, other repos, `http`, ports, usernames and encoded `..`.
-- [ ] Unit: the 24-hour rule, including a clock moved backwards.
+- [ ] Unit: the check timing, including the wait after a refusal and a clock moved backwards.
 - [ ] Device: offline start stays silent and reading works.
 - [ ] Device: skip a version, then see a newer one.
 - [ ] Device: install N+1 over N and confirm follows, likes and taste survive.

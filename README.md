@@ -9,7 +9,7 @@ recordings come first — and shuffle leans toward the songs they actually sing.
 
 ## Get the Android app
 
-Download the APK from the [latest release](https://github.com/dev-arctik/acharyasongs/releases/latest) on your phone and open it. Android asks you to allow installs from your browser the first time. The app tells you when a new version is out.
+Download the APK from the [latest release](https://github.com/dev-arctik/acharyasongs/releases/latest) on your phone and open it. Android asks you to allow installs from your browser the first time. After that the app tells you when a new version is out and installs it for you, once you allow it to.
 
 It carries the original lyrics without the English translations, which belong to their translators.
 

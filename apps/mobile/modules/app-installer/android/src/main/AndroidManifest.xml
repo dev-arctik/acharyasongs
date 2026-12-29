@@ -1,0 +1,5 @@
+<!-- apps/mobile/modules/app-installer/android/src/main/AndroidManifest.xml
+     Lets the app ask Android to install an update. Android still asks the listener to allow it once, and to confirm every update. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

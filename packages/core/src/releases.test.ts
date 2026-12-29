@@ -4,13 +4,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  applyCheck, CHECK_INTERVAL_MS, emptyUpdateState, isCheckDue, isNewerVersion, parseRelease, sanitizeUpdateState, trustedReleaseUrl, updateToOffer,
+  applyCheck, CHECK_INTERVAL_MS, downloadPercent, downloadSize, emptyUpdateState, isCheckDue, isNewerVersion, parseRelease, sanitizeUpdateState, trustedReleaseUrl, updateToOffer,
 } from "./releases.js";
 
 const REPO = "owner/app";
 const PAGE = "https://github.com/owner/app/releases/tag/v1.0.4";
 const APK = "https://github.com/owner/app/releases/download/v1.0.4/app-v1.0.4.apk";
-const release = { tag_name: "v1.0.4", html_url: PAGE, assets: [{ name: "notes.txt", browser_download_url: PAGE }, { name: "app-v1.0.4.apk", browser_download_url: APK }] };
+const SHA = "ab".repeat(32);
+const asset = { name: "app-v1.0.4.apk", browser_download_url: APK, size: 68_570_749, digest: `sha256:${SHA}` };
+const release = { tag_name: "v1.0.4", html_url: PAGE, assets: [{ name: "notes.txt", browser_download_url: PAGE }, asset] };
+const FOUND = { version: "1.0.4", url: APK, apk: { url: APK, sizeBytes: 68_570_749, sha256: SHA } };
 
 describe("isNewerVersion", () => {
   it.each([
@@ -61,12 +64,22 @@ describe("trustedReleaseUrl", () => {
 
 describe("parseRelease", () => {
   it("offers the APK", () => {
-    expect(parseRelease(release, REPO)).toEqual({ version: "1.0.4", url: APK });
+    expect(parseRelease(release, REPO)).toEqual(FOUND);
+  });
+
+  it.each([
+    ["no SHA-256", { ...asset, digest: null }],
+    ["another kind of digest", { ...asset, digest: `sha512:${SHA}` }],
+    ["a SHA-256 that is too short", { ...asset, digest: "sha256:abc" }],
+    ["no size", { ...asset, size: undefined }],
+    ["a size of zero", { ...asset, size: 0 }],
+  ])("leaves the APK to the browser when it has %s", (_, unchecked) => {
+    expect(parseRelease({ ...release, assets: [unchecked] }, REPO)).toEqual({ version: "1.0.4", url: APK, apk: null });
   });
 
   it("falls back to the release page when there is no APK, or its link is not ours", () => {
     expect(parseRelease({ ...release, assets: [] }, REPO)?.url).toBe(PAGE);
-    expect(parseRelease({ ...release, assets: [{ name: "x.apk", browser_download_url: "https://evil.com/x.apk" }] }, REPO)?.url).toBe(PAGE);
+    expect(parseRelease({ ...release, assets: [{ ...asset, browser_download_url: "https://evil.com/x.apk" }] }, REPO)).toEqual({ version: "1.0.4", url: PAGE, apk: null });
   });
 
   it.each([
@@ -83,15 +96,27 @@ describe("parseRelease", () => {
 });
 
 describe("when to check and what to announce", () => {
-  const found = { version: "1.0.4", url: APK };
+  const found = FOUND;
   const now = 1_800_000_000_000;
 
-  it("checks at most once a day, and is not held up by a clock moved back", () => {
-    const at = (lastCheckedAt: number | null) => isCheckDue({ ...emptyUpdateState(), lastCheckedAt }, now);
-    expect(at(null)).toBe(true);
-    expect(at(now - CHECK_INTERVAL_MS + 1)).toBe(false);
-    expect(at(now - CHECK_INTERVAL_MS)).toBe(true);
-    expect(at(now + 5000)).toBe(true);
+  const due = (saved: { lastCheckedAt?: number; refusedAt?: number }, starting: boolean) => isCheckDue({ ...emptyUpdateState(), ...saved }, now, starting);
+
+  it("checks on every start, however recent the last check was", () => {
+    expect(due({}, true)).toBe(true);
+    expect(due({ lastCheckedAt: now - 1000 }, true)).toBe(true);
+  });
+
+  it("checks after an hour when the listener comes back to an open app, and is not held up by a clock moved back", () => {
+    expect(due({}, false)).toBe(true);
+    expect(due({ lastCheckedAt: now - CHECK_INTERVAL_MS + 1 }, false)).toBe(false);
+    expect(due({ lastCheckedAt: now - CHECK_INTERVAL_MS }, false)).toBe(true);
+    expect(due({ lastCheckedAt: now + 5000 }, false)).toBe(true);
+  });
+
+  it("leaves GitHub alone for an hour after a refusal, even on a start", () => {
+    expect(due({ refusedAt: now - 1000 }, true)).toBe(false);
+    expect(due({ refusedAt: now - CHECK_INTERVAL_MS }, true)).toBe(true);
+    expect(due({ refusedAt: now + 5000 }, true)).toBe(true);
   });
 
   it("announces a release until it is installed or skipped, and still announces the one after a skipped one", () => {
@@ -103,9 +128,13 @@ describe("when to check and what to announce", () => {
   });
 
   it("does not trust saved state", () => {
-    const good = { lastCheckedAt: now, found, skippedVersion: "1.0.2" };
+    const good = { lastCheckedAt: now, refusedAt: now, found, skippedVersion: "1.0.2" };
     expect(sanitizeUpdateState(good, REPO)).toEqual(good);
     expect(sanitizeUpdateState({ ...good, found: { version: "9.9.9", url: "https://evil.com/x.apk" } }, REPO).found).toBeNull();
+    expect(sanitizeUpdateState({ ...good, found: { ...found, apk: { ...found.apk, url: "https://evil.com/x.apk" } } }, REPO).found).toEqual({ ...found, apk: null });
+    expect(sanitizeUpdateState({ ...good, found: { ...found, apk: { ...found.apk, sha256: "no" } } }, REPO).found?.apk).toBeNull();
+    // What versions before 0.3.1 saved.
+    expect(sanitizeUpdateState({ lastCheckedAt: now, found: { version: "1.0.4", url: APK }, skippedVersion: null }, REPO)).toEqual({ lastCheckedAt: now, refusedAt: null, found: { ...found, apk: null }, skippedVersion: null });
     expect(sanitizeUpdateState({ lastCheckedAt: "soon", found: 3, skippedVersion: {} }, REPO)).toEqual(emptyUpdateState());
     expect(sanitizeUpdateState(null, REPO)).toEqual(emptyUpdateState());
   });
@@ -117,7 +146,7 @@ describe("applyCheck", () => {
 
   it("finds a newer release and remembers it", () => {
     const { state, result } = check({ status: 200, json: release });
-    expect(result).toEqual({ kind: "available", release: { version: "1.0.4", url: APK } });
+    expect(result).toEqual({ kind: "available", release: FOUND });
     expect(updateToOffer(state, "1.0.0")?.version).toBe("1.0.4");
     expect(state.lastCheckedAt).toBe(500);
   });
@@ -133,11 +162,12 @@ describe("applyCheck", () => {
     expect(check({ status: 404, json: null })).toMatchObject({ result: { kind: "up-to-date" }, state: { lastCheckedAt: 500 } });
   });
 
-  it("waits a day after being refused for asking too often", () => {
-    for (const status of [403, 429]) expect(check({ status, json: null })).toMatchObject({ result: { kind: "failed" }, state: { lastCheckedAt: 500 } });
+  it("remembers being refused for asking too often, until the next answer", () => {
+    for (const status of [403, 429]) expect(check({ status, json: null })).toMatchObject({ result: { kind: "failed" }, state: { lastCheckedAt: null, refusedAt: 500 } });
+    expect(check({ status: 200, json: release }, "1.0.0", { ...before, refusedAt: 400 }).state.refusedAt).toBeNull();
   });
 
-  it("does not use up the day's check when offline, broken or unreadable", () => {
+  it("does not count as a check when offline, broken or unreadable", () => {
     for (const reply of [null, { status: 500, json: null }, { status: 200, json: { tag_name: "nightly" } }]) {
       expect(check(reply)).toEqual({ state: before, result: { kind: "failed" } });
     }
@@ -146,5 +176,20 @@ describe("applyCheck", () => {
   it("keeps what an earlier check found when this one fails", () => {
     const found = check({ status: 200, json: release }).state;
     expect(check(null, "1.0.0", found).state.found?.version).toBe("1.0.4");
+  });
+});
+
+describe("the download", () => {
+  it("counts whole per cent, and never outside 0 to 100", () => {
+    expect(downloadPercent(0, 200)).toBe(0);
+    expect(downloadPercent(199, 200)).toBe(99);
+    expect(downloadPercent(200, 200)).toBe(100);
+    expect(downloadPercent(300, 200)).toBe(100);
+    expect(downloadPercent(5, 0)).toBe(0);
+  });
+
+  it("says how big it is", () => {
+    expect(downloadSize(68_570_749)).toBe("69 MB");
+    expect(downloadSize(1000)).toBe("1 MB");
   });
 });
