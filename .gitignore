@@ -1,0 +1,27 @@
+node_modules/
+.next/
+dist/
+build/
+.expo/
+*.log
+.DS_Store
+.env*
+!.env.example
+
+# The corpus is fetched at setup time, never committed.
+# Translations are licensed to the original project, not redistributable.
+# See docs/overview.md.
+packages/corpus/data/
+packages/corpus/.cache/
+
+# Corpus output is symlinked into the web app at build time.
+apps/web/public/data
+
+# Playwright MCP scratch output (screenshots live in playwright-screenshots/)
+.playwright-mcp/
+
+# Debug screenshots from Playwright runs — artifacts, not source.
+playwright-screenshots/
+
+# Claude Code runtime lock, rewritten by every session
+.claude/scheduled_tasks.lock

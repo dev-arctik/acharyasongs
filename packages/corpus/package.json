@@ -1,0 +1,17 @@
+{
+  "name": "@acharyasongs/corpus",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "extract": "tsx src/extract.ts"
+  },
+  "dependencies": {
+    "@acharyasongs/core": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

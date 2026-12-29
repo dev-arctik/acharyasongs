@@ -1,0 +1,546 @@
+<!-- docs/overview.md
+     Project overview for AcharyaSongs: what it is, where the source corpus comes from,
+     how the data is modelled, the licensing position, and every question still open.
+     The single entry point for anyone (human or agent) picking this repo up. -->
+
+# AcharyaSongs — Project Overview
+
+A lyrics-first reader for the songs of the Gaudiya Vaishnava acaryas: original lyrics, IAST
+transliteration, English translation, and multiple sung recordings per song.
+
+A rebuild of [Vaishnava Songs](https://vsnectar.web.app) (`vsnectar.web.app`), which is an
+excellent corpus behind an interface built audio-first. AcharyaSongs inverts that: the text is
+the primary object, search actually works, and the player keeps playing while you browse.
+
+**Status as of 2026-12-29:** The web app is feature-complete.
+All six build-brief phases are done, plus a polish pass (singer and acarya biographies and portraits, lyric-derived theme artwork, an Acaryas index), a bug-fix pass from tester and developer sessions, a listening model that learns taste from real listens, a home dashboard with Explore by mood, and a painted cover for every playable song.
+The working repo is private on GitHub (`dev-arctik/acharyasongs`), and the code is published as a snapshot to `dev-arctik/acharyasongs-app`; `pnpm extract` produces the full corpus in `packages/corpus/data/`, `pnpm typecheck` is clean, and `packages/core` has 265 passing tests (19 files) and `packages/tokens` has 8.
+What remains is mostly decisions: licensing, audio hosting, content scope and corpus distribution (§5, §6).
+Beyond those there are the open parsing follow-ups under OPEN #1.
+The Android app in `apps/mobile` is functionally complete for a first test build, tested on an emulator only, and not yet released.
+The code both apps share is now in `packages/client` and `packages/tokens`, and the repo has an MIT `LICENSE` and a `CONTRIBUTING.md`.
+The Android app will be open source on GitHub, never on the Play Store, and updated from GitHub Releases ([plan](planning/mobile-app.md)).
+Commands and working rules are in the root `CLAUDE.md`.
+
+**Name:** written *AcharyaSongs* in UI and prose, `acharyasongs` lowercase for machines.
+Verified available on `.com` / `.app` / `.in` / `.org`, `github.com/acharyasongs`, and npm.
+
+---
+
+## 1. Repository layout
+
+pnpm monorepo, `pnpm@9.12.0`, workspaces `apps/*` and `packages/*` (`pnpm-workspace.yaml`).
+
+| Path | Role | Actual state |
+|---|---|---|
+| `packages/core` | Types, verse pairing, preference ordering, grouping, search, queue, themes, diacritic folding. Pure TS, no React. | Complete and tested (265 tests in 19 files). Modules: `ordering`, `pairing`, `queue`, `grouping`, `search`, `recordings`, `themes`, `slug`, `diacritics`, `taste`, `similarity`, `explore`, `persisted`, `count`, `home`, `tiles`, `credits`, `lookup`, `neighbours`, `artwork`, `releases`, `text`, plus `types` |
+| `packages/client` | The React layer both apps share: corpus loading, `useAsync`, painted covers, listener state, reading preferences, the player, shuffle and collection play | Complete and used by the web app. Platform differences come in through `KeyValueStore` (`src/storage.ts`), `AudioEngine` and `NowPlayingControls` (`src/player/audioEngine.ts`) |
+| `packages/tokens` | Palette, colour roles, type scale, corner sizes and spacing as TypeScript in hex, for React Native | Complete; a test fails if it and `apps/web/src/styles/tokens.css` drift apart |
+| `packages/corpus` | Extract script, painted covers, singer portraits (`singers/`) and theme art (`art/`); writes `data/` | `extract.ts` is complete; it publishes the covers, portraits and theme art into `data/` beside the JSON and writes `covers.json`. `singers.ts` and `acaryas.ts` hold the researched biographies and photo credits that are merged in at extract time |
+| `apps/web` | React 19 + Vite + Tailwind v4 + React Router 7 | A working app: 15 routes plus a not-found catch-all (`apps/web/src/App.tsx:70-85`), a persistent player, listener state, `/ui-kit`. Component folders follow the kit (`actions`, `communication`, `containment`, `navigation`, `selection`, ...), with `features/` for player, reader, search, shared, song and verse, and the web adapters in `src/platform/` (`webAudio.ts`, `webNowPlaying.ts`, `webStorage.ts`) |
+| `apps/mobile` | Android app: Expo React Native, released through GitHub | Functionally complete for a first test build: Home, Songs, Search and Library tabs, the player and queue, and update checks. How to run and release it is in `apps/mobile/README.md`; see also [the plan](planning/mobile-app.md) |
+
+Tooling, as pinned in the package files: pnpm 9.12.0 (`package.json:6`), react-router `^7.18.7`, vite `^6.4.6`, tailwindcss `^4.3.3` (`apps/web/package.json`), vitest `^4.1.12` (`packages/core/package.json`).
+The kit-convention check is `pnpm lint:kit` (`package.json:13`, which runs the web skill's `scripts/audit.sh` over `apps/web/src` and `packages/client/src`); it was renamed from `audit` so it no longer shadows `pnpm audit`.
+Run `typecheck`, `test` and `lint:kit` before every commit.
+
+**The one architectural rule: share logic, never share UI.** `packages/core`, `packages/client` and `packages/tokens` are for both apps. Components are not shared, because React renders `div` with CSS and
+React Native renders `View` with `StyleSheet` — an abstraction spanning both costs more than
+writing each twice.
+
+### Known scaffold gaps
+
+All resolved. Kept as a record of what the first scaffold lacked.
+
+- ~~No `tsconfig.json` anywhere in the repo.~~ `tsconfig.base.json` at the root, extended by one per package and app.
+- ~~`packages/corpus/package.json` runs `tsx` but does not depend on it.~~ `tsx` is now a devDependency.
+- ~~`.gitignore` and `README.md` reference this document, which did not exist.~~ It exists.
+
+### Why not Next.js
+
+This phase is local iteration; SSR and App Router complexity buy nothing yet. Routing stays in
+one thin layer and the logic lives in `packages/core` and `packages/client`, so a later move is cheap.
+
+Worth revisiting if this ever goes public. The original app is fully client-rendered and serves
+an identical `<title>Vaishnava Songs</title>` on every route, so it is effectively invisible to
+search engines — a corpus this good being unfindable is the main argument for SSR later. (An
+earlier revision of the READMEs said "Next.js"; the current ones correctly say React + Vite.)
+
+---
+
+## 2. Where the source data lives
+
+**The source app has no backend.** No Firebase SDK, no Firestore, no API, no CMS. Verified by
+live network trace and by fetching the bundle directly. Everything — every lyric, translation
+and audio URL — is baked into one JavaScript file:
+
+```
+https://vsnectar.web.app/assets/index-WsiKjwYF.js
+  10,669,043 bytes
+  sha256 6016afbd1053131f1502d97d08c49a461a82f0829fc47a1b049b03396dd472a1
+  verified 2026-09-25
+```
+
+Roughly 7.07 MB (70%) is song text as JS object literals; the remaining ~2.87 MB is
+React/Ionic/Capacitor code. `index.html` references it as `/assets/index-WsiKjwYF.js`.
+
+### Verified record counts
+
+Counted by parsing the bundle's object literals, not by grepping. These supersede the
+grep-based estimates that preceded them — several were wrong.
+
+The data lives in **three separate regions**, and they do not share a shape:
+
+| Region | Records | Audio | Composer | Body format |
+|---|---|---|---|---|
+| `dj.songs` — standalone songs | **272** | 1,176 recordings | 227 have one | `(n)` verses, `TRANSLATION`, `n)` lines |
+| `fj` — the collected songbooks | **934** in 19 books / 181 chapters | none | none | `Song N` / `Text N` blocks with word-by-word glossary |
+| `pj.songs` — Srila Prabhupada's recordings | **186** | 186 (`link` is a bare URL string) | none | verses only, no translation |
+
+| Total | Value |
+|---|---|
+| Songs | **1,392** |
+| Books / chapters | **19** / 181 |
+| Recordings | **1,362** |
+| Distinct performers (canonicalised) | **73** (100 raw names before merging) |
+| Distinct composers | **54** |
+| Songs with no translation | **208** — of which 186 are the Prabhupada recordings (218 before the 2026-12 pairing fix moved English paragraphs out of verse slots) |
+| Songs where verse and translation counts disagree | 68 |
+
+### Corrections to earlier estimates
+
+Every figure below was wrong before the bundle was actually parsed. Recorded so nobody
+re-derives them from the old greps.
+
+| Claimed | Actual | Why the estimate was wrong |
+|---|---|---|
+| 325 top-level song records | 272 standalone, 1,392 total | Guessed; the bulk is nested in books |
+| ~2,330 records (from `body:` count) | 1,392 | `body:` also matches `document.body`, fetch options and CSS |
+| 18 books | **19** | A grep for `name:\`X\`,chap:` missed *The Acaryas Songs Glorifying Lord Gauranga and Govinda* |
+| 228 authors | **54 distinct** | 228 was the occurrence count, not the distinct count |
+| 1,351 recordings | **1,362 extracted** | `pj` stores `link` as a string, so it has no `linkaddress:` key to grep |
+| ~193 songs lack a translation | **218** (since 208, see above) | Derived from a `TRANSLATION` marker count across a corpus where most records never use that marker |
+| One body format | **Two** | The songbooks use an entirely different structure from the standalone songs |
+
+**Audio only exists for 458 of 1,392 songs** (272 standalone + 186 Prabhupada). The 934
+songbook songs are text-only. Any listening feature applies to about a third of the corpus,
+and the reading experience has to stand on its own for the rest.
+
+### The corpus is not only songs
+
+Route definitions extracted from the bundle:
+
+```
+/home/songs/        /home/authors      /home/astakams     /home/pranama
+/home/temple        /home/settings     /home/privacy      /home/terms
+/books/*            /lists/*           /history
+/sb/*   /sb/${canto}_${chapter}   /sb/translations_note
+/sp/${index}
+```
+
+Label frequencies in the bundle: Bhajans 1615, Prayers 385, Pranama 123, Slokas 97, Canto 97,
+Bhagavatam 75, Srimad 66, Astakam 17.
+
+So the content divides into at least six kinds: **Bhajans** (the songbooks), **Srimad Bhagavatam
+slokas** (`/sb/`, addressed by canto and chapter), **Prayers**, **Pranama mantras**, **Astakams**,
+and `/sp/` which serves recordings credited to the singer "Srila Prabhupada".
+
+This matters twice over. It is a scoping question — is AcharyaSongs a songbook or the whole
+corpus? And it is a modelling gap: `packages/core/src/types.ts` models only `Song`, with no type
+for slokas, prayers, pranama mantras or astakams. See OPEN #7.
+
+### The 19 books
+
+Gitavali · Saranagati · Kalyanakalpataru · Gitamala · Baula Sangita · Prarthana ·
+Prema Bhakti Chandrika · Songs of the Gaudiya Vaishnava Acaryas · Stavamrita Lahari ·
+More Songs of the Vaisnava Acaryas · Sri Ksanada Gita Cintamani · The Acaryas Songs Glorifying Lord Gauranga and Govinda ·
+Songs of Vaishnava Acaryas ·
+Sri Krsna Vijaya · Krsna Lila Stava · Vrindavane Bhajan · Gopala Campu ·
+Miscellaneous Songs · More Songs
+
+The source has no song text for 9 of the 19, and both apps hide those (`booksWithSongs` in `packages/core/src/tiles.ts`).
+
+### Source record shapes
+
+```js
+// song
+{ name: "Doyal Nitai Caitanya",
+  author: "Bhaktivinoda Thakura",
+  book: "Gitavali_6_1",                    // bookName _ chapterIdx _ songIdx
+  link: [ { linkname: "HH Radhanath Swami", linkaddress: "https://...mp3" } ],
+  body: "(1)\ndoyal nitai caitanya...\nTRANSLATION\n1) Nitai and..." }
+
+// book
+{ name: "Gitavali", chap: [ { name: "...", song: [ ... ] } ] }
+```
+
+URL scheme: `/home/songs/<name>_<book>_<chapter>_<index>`; a trailing `_` means standalone,
+no book.
+
+**Parsing trap:** the `book` field is `bookName_chapterIdx_songIdx`, and book names themselves
+contain spaces and can contain underscores ("More Songs of the Vaisnava Acaryas"). Split from the
+**right**, taking the last two segments as chapter and index. A left-to-right split corrupts every
+multi-word book.
+
+### User data in the original app
+
+The original stores user state in the user's *own* Google Drive `appDataFolder` — file
+`vaishnavasongsappdata`, scope `drive.appdata`. No server, and the maintainer cannot read it.
+An elegant choice worth understanding before designing our own. AcharyaSongs has decided nothing
+here yet (OPEN #6).
+
+---
+
+## 2b. What the web app is
+
+A listening app, not a document reader. The original serves its corpus as pages of text; this
+one is built around the fact that a song has many voices.
+
+- **Dark-first**, OKLCH neutrals with a single periwinkle accent (hue 279; saffron was deliberately rejected as the expected devotional cliche). Day mode stays, because reading long
+  scripture in daylight matters, and it works by redefining primitive tokens on the root — every
+  semantic token follows with no JS in components.
+- **Artwork from the lyrics, then painted covers.** The corpus has no images at all, so a song's fallback artwork comes from its own
+  text: `packages/core/src/themes.ts` scores the verses and translation against a vocabulary and
+  assigns one of 15 themes (dawn, night, river, grove, lotus, kirtan, separation, surrender, guru,
+  rain, lamp, pastoral, nectar, samsara, dance) or `default`, which covers 252 of the 1,392 songs.
+  Each theme has an image at `packages/corpus/art/<theme>.jpg`, published by the extract to `data/art/`. `CoverArt.tsx` also keeps a
+  deterministic id-hash gradient (eight curated hues) as the fallback under the artwork and as the
+  base for singer and book tiles, which have no text to read. People are shown as a monogram with a
+  licensed photograph painted over it when one exists. A generated face is never used.
+  Every playable song now also has a painted cover that `CoverArt` draws over this theme art (see "Painted song covers" below); songs without one fall back to the theme art.
+- **Real people, credited.** 48 of 73 performers have a photograph and 45 have a summary or note;
+  2 of 54 composers have a photograph and 14 have a bio or summary. Every image carries an
+  `ImageCredit` (author, licence, source, and whether it is `licensed` or merely `attributed`), shown
+  on `/credits`.
+- **The singer strip** is the song page's primary control: the voices as a row of avatars you tap
+  to switch. A song here is one composition with up to fifteen performances, so choosing a voice
+  is the main action rather than a hidden menu.
+- **Navigation** is a rail on desktop and a tab bar on phones, from one shared definition.
+- **The player** sits above the router outlet (`apps/web/src/App.tsx:55`), so playback survives navigation.
+  `PlayerProvider` lives in `packages/client/src/player/` and owns no audio element: each app passes it an `AudioEngine` and `NowPlayingControls`, and the web's single `<audio>` is in `apps/web/src/platform/webAudio.ts`.
+  The player hands the controls the song's theme art, play and pause as separate actions, stop, next, previous, seek and skip (`PlayerProvider.tsx:258-277`), and the web maps them to Media Session and `playbackState` (`apps/web/src/platform/webNowPlaying.ts`).
+  The full player mounts its lyrics or queue panel once (`hooks/useMediaQuery.ts`) and traps focus with `hooks/useModal.ts`.
+- **Home and Explore.** `/` is a dashboard (`HomeRoute.tsx`); `/explore` lists the moods and `/explore/:theme` is one mood.
+  The details are under "Home dashboard and Explore" below.
+- **Reader theme** is day or night only, applied once at the app root by `apps/web/src/features/reader/ReaderPrefsProvider.tsx` (the preferences themselves are shared, in `packages/client/src/reader/`), with a pre-paint script in `index.html:9-11` so a saved day theme shows on every route from first paint.
+  A legacy saved `"auto"` is treated as the dark default.
+- **Failure states.** Load failures show `features/shared/LoadError.tsx`, kept distinct from "not found".
+  A render crash or corrupt `localStorage` is caught by `AppErrorBoundary.tsx` and the guards in `persisted.ts`.
+
+Accessibility is verified rather than asserted: every text pair clears WCAG 1.4.3 in both themes
+(dark/day, per the comment in `tokens.css`: ink 16.6/16.5, translation 12.1/10.1, muted 7.0/5.5,
+faint 4.9/5.0), interactive borders reach
+3:1 for 1.4.11, the focus ring clears 2.4.7, no focusable control is obscured by the fixed bars
+(2.4.11), and there is no horizontal overflow at 320px (long compounds wrap, fixed in `styles/global.css`).
+
+### Home dashboard and Explore
+
+The home page (`apps/web/src/routes/HomeRoute.tsx`, added in commit `3eaafa4`) is deliberately thin: what appears, in what order and under what name is decided in `packages/core/src/home.ts`, on the rules in `explore.ts`.
+The phone app shows the same page through `packages/client/src/browse/useHome.ts`.
+From the top it offers:
+
+- Quick shuffles: Shuffle (everything), "Your singers" (`favouredSingersSongs`), and one for the part of the day (`homeShuffles` in `home.ts`).
+- "Jump back in" (recent songs), "Because you listen to <singer>" (`becauseYouListen`), and "Saved songs", each only when it has something to show.
+- "Explore by mood", then shelves for songs, acaryas, voices to follow and songbooks.
+
+Part of the day comes from `dayPart(hour)` (`explore.ts:57`): morning 04-11, day 11-17, evening 17-21, night otherwise, following a temple day.
+Each part leans on three moods (`explore.ts:65-70`), the first of which leads that quick shuffle.
+There are 14 moods (`MOODS`, `explore.ts:18`), each a lyric theme with a devotee's label such as "Arati" for `lamp`; `default` and `rain` are left out on purpose.
+A mood is only offered once it holds at least 6 playable songs (`MIN_MOOD_SONGS`).
+"Because you listen to" is built on listening rather than follows (the top listened singer, minimum score 2, songs not played lately), so it is the app noticing something the listener never said.
+Quick shuffles go through `useShuffle` (`packages/client/src/player/useShuffle.ts`), which draws 25 distinct songs with `drawShuffle`; the web's `useQuickShuffle` (`apps/web/src/features/player/useQuickShuffle.ts`) adds only opening the first song's lyrics; each draw uses the same weighting as the main shuffle (see "Listening model").
+Whole-collection play is `usePlayCollection` (`packages/client/src/player/usePlayCollection.ts`), drawn on the web by `PlayCollectionButton` (`apps/web/src/features/player/PlayCollectionButton.tsx`) on mood, book, acarya, singer and library pages.
+It orders the collection with `orderCollection` (`ordering.ts:263`): saved songs first, then by the best score among the singers who sing each song (or the page's own singer on a singer page), then collection order, and drops songs with no audio.
+
+### Listening model
+
+The rules are pure code in `packages/core`, and the state is stored on the device through `packages/client`, so the mobile app gets the same behaviour.
+It replaces an earlier scheme that counted every press of Play.
+
+**Classifying a play** (`taste.ts`).
+A play is judged from time actually played, never the playhead position (`classifyListen`, `taste.ts:56`):
+
+| Outcome | Rule |
+|---|---|
+| Listen | 30 seconds played, or half of a track that is shorter than a minute (`LISTEN_RULES`, `taste.ts:42`) |
+| Skip | Moving on to another track within 15 seconds |
+| Neutral | Everything else, including reaching the end after a seek, pressing stop, or closing the app |
+
+Only moving on can be a skip, because closing the app or pressing stop is not a verdict on the voice.
+`PlayerProvider.tsx` accumulates the time with `listenedInTick` (`taste.ts:73`, used at `PlayerProvider.tsx:305`), which checks each playhead move against the wall clock.
+A move longer than real time allows (plus 1 second of slack) is a seek and counts for nothing, while a late update from a locked phone, whose playhead and wall clock agree, still counts.
+A listen is reported the moment it qualifies (`PlayerProvider.tsx:311`), so closing the app halfway through a long kirtan keeps it.
+A recording that fails to load is never counted (`PlayerProvider.tsx:326`).
+
+**What is stored** (`Taste`, `taste.ts:13`, held inside `ListenerState` in `persisted.ts`):
+
+- Per singer: listens (`performers`) and skips (`performerSkips`), both fading on a 30-day half-life (`HALF_LIFE_DAYS`).
+  A singer's score is listens minus skips (`tasteScores`, `taste.ts:122`).
+- Per song and voice (`songVoices`): the listener's verdict on that voice for that song.
+  Negative verdicts, which come from early skips, fade on a 10-day half-life (`SKIP_HALF_LIFE_DAYS`) because a skip is a "not now".
+- Scores that fade below 0.05 are dropped before saving (`pruneTaste`).
+- A song's saved-playlist weight is no longer a stored counter; it is derived from `likedSongPerformers` by `savedPerformerCounts` (`ordering.ts:182`), because the old counter drifted.
+
+**What reads it:**
+
+- `ordering.ts` ranks a song's recordings so the first voice suits the listener.
+  Weights are in `WEIGHT` (`ordering.ts:32`): a per-song voice verdict outweighs a follow, which outweighs everything else, and each signal is capped so one obsession cannot dominate.
+- The same file weights shuffle: `favouredPerformers` (`ordering.ts:220`) is every followed singer plus the top 5 listened, and `pickShuffleSlug` (`ordering.ts:236`) draws from songs those singers sing 70% of the time and from the whole playable pool the other 30%, so shuffle never turns into a filter.
+- `similarity.ts` spreads liking to singers with overlapping repertoire, to suggest similar singers.
+- `explore.ts` and `home.ts` drive the home page as described above.
+
+**Why skips are counted per singer.**
+Srila Prabhupada is the only voice on 188 of the 458 playable songs (verified against `by-performer.json`).
+A listener who lets plays run on those songs, however often they skip him, used to see him inflate into the favourites.
+Counting skips per singer (`performerSkips`) was the fix, found by simulating listeners on the real corpus (commit `61a108a`).
+**Before changing any weight, re-check it against a simulated listener on the real corpus**; a rule that looks fine in unit tests can still let him dominate.
+
+### Painted song covers
+
+All 458 playable songs have a hand-briefed, generated painting.
+
+- `packages/corpus/covers/<slug>.jpg`: 458 files, one per playable song, 768px square JPEG, committed because they are our own work and cannot be regenerated byte for byte.
+- `packages/corpus/covers/briefs/<slug>.txt`: the prompt for each cover, written after reading the song's translation.
+  Sections are USE, MEANING, SUBJECT, COMPOSITION, MOOD/PALETTE, then a STYLE block shared by every brief.
+- The extract copies covers into `data/covers/` and writes `data/covers.json`, the list of songs that have one (`packages/corpus/src/extract.ts:738-745`).
+- `useSongCover` (`packages/client/src/data/covers.ts:33`) fetches that list once and returns the cover URL or null; the web's `CoverArt.tsx:91,162` paints it over the song's theme art.
+  Asking the list first avoids a 404 per tile, and a song without a cover keeps its theme art.
+- Covers were generated with the `codex-image-bridge` skill (1024x1024), then resized.
+
+Content rules set by the owner, carried in every brief:
+
+- Show what the song means, not scenery or abstraction: the figure is the subject at full size, never a speck in a landscape.
+- Deities are shown; acaryas are not.
+  A historical teacher appears only as a symbol such as sandals or an empty seat.
+- Manjaris are shown only by their feet or from behind, never with a face.
+  In the Sad Gosvamy Astaka covers any devotee is seen only from behind, because the song praises the Six Gosvamis and any face would read as one of them.
+  The guru is never painted; guru songs show an anonymous devotee from behind, or symbols.
+- Anatomy: exactly two arms per figure, each hand given a job, and no hand touching another figure.
+  Every cover is checked by zooming in and counting arms and hands before it is accepted.
+
+
+---
+
+## 3. Data model
+
+Defined in `packages/core/src/types.ts`. Two decisions are already encoded:
+
+**Song-centric, not track-centric.** One song commonly has five to ten recordings by different
+singers. `Recording` hangs off `Song` rather than being a top-level entity, because a listener
+looking for *Doyal Nitai Caitanya* wants the song and then a voice — not a flat list of 1,362 files.
+
+**Parsed at extract time, not render time.** `verses` and `translation` are structured arrays.
+The `body` blob is split exactly once, in `packages/corpus`, and every consumer downstream sees
+clean types. Nothing in the apps ever touches a `TRANSLATION` marker.
+
+Types, as they stand in `types.ts`:
+
+| Group | Types |
+|---|---|
+| Content | `Song` (carries `origin`, `language`, `theme`, `translationMissing`, `hasAudio`), `SongSummary` (the light row in `index.json`, with `incipit`), `Verse{n,text,numbered}`, `TranslationLine{n,text,numbered}` (`types.ts:82-95`), `GlossaryLine`, `BookRef{bookId,bookName,chapter,chapterName,index}`, `Book`, `Chapter` |
+| People | `Composer` (the 54 acaryas; `lived`, `summary`, `bio`, `photoUrl`, `photoCredit`), `Performer` (the 73 singers; `isGroup`, `songCount`, `topComposers`, `topBooks`, plus the same profile fields), `ImageCredit` |
+| Audio | `Recording{id,performerId,performerName,url,source,durationSec}` — a reference by `performerId`, not a bare name — and `RecordingSource = "idt"\|"r2"\|"other"\|"user"` |
+| Listener | `ListenerPrefs` (follows, saved-song and listen scores, recents), `Playlist` (holds song slugs, never recordings), `emptyPrefs()` |
+| Enums | `SongLanguage = bengali\|sanskrit\|odia\|hindi\|unknown`, `SongOrigin = standalone\|book\|prabhupada`, `SongTheme` (in `themes.ts`) |
+
+The logic that works on these lives beside them in `packages/core`: `ordering` (preference-aware
+`orderRecordings`, shuffle weighting, collection order), `pairing` (verse to translation, never positional), `queue` (shuffle, autoplay, repeat), `grouping`, `search` (MiniSearch build and query, with AND phrase matching for the full-text tier), `recordings`, `themes`, `slug`, `diacritics`, `taste`, `similarity`, `explore` (listening and home, above), `persisted` (the shapes kept on the device and the guards that read them back) and `count` (pluralisation, `countOf`). None of it imports React.
+
+**Pairing rules.**
+`splitNumbered` in `extract.ts` keys unnumbered lead content (a refrain block, or a translation's "Refrain:" line) as `0` with `numbered: false`.
+Keying it 1 collided with the real first verse and put the refrain's translation under verse 1.
+`pairSong` (`pairing.ts:28`) then follows these rules:
+
+- A translation pairs with the verse of the same number; a second translation with the same number is kept under "Further translation" rather than lost.
+- A single translation that is unnumbered describes the whole song and is not split across verses, except where an unnumbered verse (a refrain) shares its key (`pairing.ts:42`).
+- English paragraphs that the source printed among the verses are moved out of the verse slot into the translation, by an English-word share test (`extract.ts:413-449`): 10% for a paragraph that opens a block, 5% for a later one.
+  Songs that are English poems in the source are left as written (`isEnglishSong`).
+  Gloss lines that wrap are kept with the glossary.
+
+The 2026-12 fix (commit `15bb9cd`) changed the extract output: duplicate translation numbers went from 24 songs to 0, duplicate verse numbers from 46 to 1, and songs with no translation from 218 to 208.
+
+There are **73** performers after canonicalisation; the source carries about 100 raw names before duplicates such as "HG Jai Sachinandana Prabhu" and "... (01)" are merged.
+
+`pnpm extract` writes `index.json`, `books.json`, `search.json`, `search-fulltext.json`,
+`by-performer.json`, `by-composer.json`, `performers.json`, `composers.json`, `covers.json`, `covers/<slug>.jpg` and one
+`songs/<slug>.json` per song to `packages/corpus/data/`, which `apps/web/public/data` symlinks to.
+It also copies the JPEGs in `packages/corpus/singers/` and `packages/corpus/art/` to `data/singers/` and `data/art/` (`extract.ts:747-751`), so both apps load every image from one base URL (`configureCorpus` and `corpusUrl` in `packages/client/src/data/corpus.ts`).
+
+### Gaps between the model and the source
+
+Each of these needs an extract-time decision; none can be copied from the source data.
+
+| Model expects | Source has | Resolution needed |
+|---|---|---|
+| `Song.language` | nothing | Inferred at extract time; `"unknown"` is allowed when nothing decides it |
+| `Verse.n` / `TranslationLine.n` as required numbers | some verses unnumbered | Done: positional numbers assigned, with `Verse.numbered = false` marking them |
+| `Recording.source` | `linkaddress` only | Done: derived from URL hostname (`sourceOf` in `extract.ts`) |
+| `Recording.durationSec` | nothing | Still null until files are probed |
+| `"user"` recording source | n/a | Implies an add-your-own feature not in scope |
+| only `Song` exists | 6 content kinds | Types for slokas/prayers/pranama/astakams (OPEN #7) |
+
+### Search
+
+A prebuilt MiniSearch index with diacritic folding applied to **both** the index and the query —
+NFD normalize, then strip `U+0300`–`U+036F`. Nobody types "kṛṣṇa"; they type "krsna", and folding
+only one side makes search silently miss nearly everything. `fold()` is implemented at
+`packages/core/src/diacritics.ts:11`.
+
+---
+
+## 4. Corpus provenance and licensing
+
+This is the section that governs whether the corpus can be committed, and it is unresolved.
+
+### What the source app states
+
+The original app's `/sb/translations_note` page says, verbatim (extracted from the bundle, since
+the page is client-rendered and fetches as empty):
+
+> We have updated our Prayer and Sloka translations to those of HH Bhanu Swami Maharaj. This
+> change addresses the BBT's copyright concerns regarding Srila Prabhupada's translations. We are
+> deeply grateful to HH Bhanu Swami Maharaj — a dedicated, learned, and direct disciple of Srila
+> Prabhupada — for granting our humble request. On behalf of the Vaishnava Songs community, we
+> remain ever grateful for this permission.
+
+It adds that a link to `vedabase.io` sits at the top of each sloka for readers wanting
+Prabhupada's originals, and it links Bhanu Swami's published translations for sale on
+`amazon.in/stores/author/B01F1JK6W6` and `bhanuswamivanimedia.com`.
+
+### Three distinct rights layers
+
+Conflating these is the main risk, so keep them separate:
+
+| Layer | Position |
+|---|---|
+| **Original lyrics** | Public domain. Bhaktivinoda Thakura (d. 1914), Narottama dasa Thakura, Salabega — all long out of copyright. |
+| **English translations** | Recent and separately owned. Sloka and prayer translations are Bhanu Swami's, under a project-scoped permission. Bhajan translation provenance is **unknown**. |
+| **Audio** | 1,466 MP3 URLs in the bundle, every one hotlinked. 1,362 recordings are extracted (863 on ISKCON Desire Tree, 492 on R2, 7 elsewhere); the other URLs belong to content outside the songs, such as slokas and prayers. The original app self-hosts nothing. |
+
+### What follows from the note
+
+**The replacement is narrower than it first appears.** The note says "Prayer and Sloka
+translations" — not the whole corpus, and specifically not the Bhajan translations. An earlier
+reading of this as "the entire sloka corpus was replaced" is correct about slokas but must not be
+generalized. Where the *bhajan* translations came from is undetermined and needs separate
+investigation before any of them are redistributed.
+
+**The permission is scoped to that project.** "Our humble request", "the Vaishnava Songs
+community". A grant to one named project does not transfer to a derivative project by default.
+AcharyaSongs would need to ask Bhanu Swami Maharaj for its own permission. That his translations
+are commercially published books strengthens this reading rather than weakening it.
+
+**What is verified vs. what is a judgment call.** Verified: the note's text, and that the grant
+names that project. Not verified, and not for this document to decide: whether AcharyaSongs may
+redistribute those translations. That is the owner's call, ideally after simply asking — the note
+records a request that was granted graciously once already.
+
+Note that `.gitignore:11-13` already asserts as settled fact that "Translations are licensed to
+the original project, not redistributable", and points at this document as justification. That
+assertion is directionally consistent with the note, but it was written before anyone read the
+note. It is a reasonable default, not a finding.
+
+---
+
+## 5. Open questions
+
+**OPEN #1 — Verse/translation mismatch.** About
+193 of 2,330 records carry no `TRANSLATION` marker; some songs have more verses than translation
+lines; some translations are unnumbered. Three options: (a) drop mismatched songs, (b) keep verses
+and leave translation empty, (c) pair positionally and accept drift.
+
+*Recommendation: (b).* Dropping removes devotional text over a formatting defect. Positional
+pairing silently attaches the wrong English meaning to a verse of scripture, and a reader has no
+way to detect it — an absent translation is honest, a wrong one is not.
+
+**RESOLVED — implemented as (b)** in `parseBody` and `pairSong` (`packages/core/src/pairing.ts`),
+with `Song.translationMissing` for songs that carry no translation at all. The owner can still
+override the policy. The "193 of 2,330" figures above are the original estimates; the parsed
+numbers are in §2 (208 songs with no translation, 68 where counts disagree).
+
+**Parsing follow-ups still open** (from the developer's fix report; the approved pairing rules are in §3, and none of these has been approved or done):
+
+- **Songbook refrain before `Text 1` is dropped.**
+  Six songbook songs carry a "(refrain)" between the song heading and `Text 1`, and `parseSongbookBody` ignores everything before the first `Text` marker, so the refrain is lost.
+  Examples: `5-hare-krsna-hare-krsna-krsna-krsna-hare-hare`, `7-nitai-ki-nama-eneche-re`, `8-elo-re-gaurangacanda-preme-elothelo`, `1-jagannatha-suta-mahaprabhu-biswambhara`.
+  Proposed fix: treat that lead as a block keyed 0 and run it through the same gloss and English split.
+- **A lecture transcript shows as verse 1 on 119 Prabhupada recordings.**
+  They open with a transcript ("Prabhupada: ...") before `(1)`.
+  It now appears as an unnumbered first row instead of colliding with verse 1, but it is still presented as lyric.
+  The fix report counts 119; a narrower test on the extracted data finds 63, so the true number should be measured when this is fixed.
+- **`1-abhinna-madana` verse 3 is still English.**
+  Its sentence has 3 listed English words in 34 (8.8%), just under the 10% cut-off for a paragraph that opens a block.
+  Lowering the cut-off or adding "like" and "an" to the word list would catch it, and needs approval first.
+- **`sri-gurv-astaka-9` has two verse 7s.**
+  The source numbers two stanzas "(7)", so the page has two elements with `id="verse-7"`.
+  It is the only song with duplicate verse numbers (confirmed in the extracted data); a source-correction table in the extractor would fix it.
+
+**OPEN #2 — Commit the corpus, or fetch it at setup?** *Still open.* Currently gitignored
+(`packages/corpus/data/` and `.cache/` in `.gitignore`) on the provisional assumption that it is not
+redistributable. Depends entirely on §4. Public-domain lyrics could be committed even if
+translations cannot. The working repo is private and the public snapshot carries no corpus text;
+licensing of the corpus is unresolved.
+
+**OPEN #3 — The bundle URL is content-hash-pinned.** *Mitigated, not solved.* `extract.ts` caches
+the download to `packages/corpus/.cache/bundle.js` and checks it against the pinned SHA-256 from §2
+(warning, not failing, on a mismatch). With the cache present extraction is reproducible. The URL
+itself (`index-WsiKjwYF.js`) will still 404 after `vsnectar` redeploys, so a fresh clone with no
+cache would fail. The cache is gitignored, so it lives only on machines that have already run
+extraction.
+
+**OPEN #4 — `extract.ts` plans to `eval` a remote bundle.** **RESOLVED.** `extract.ts` uses
+`scanBalanced` to find literal boundaries and a hand-written literal parser to read them; there is
+no `eval`, so no third-party code runs on a contributor's machine. The original concern is kept
+because it is why the parser is hand-written.
+
+**OPEN #5 — Hotlinking other people's bandwidth.** *Still open.* Recomputed on 2026-12-09. In the
+whole bundle there are 1,466 MP3 URLs: 949 on ISKCON Desire Tree, 510 across six Cloudflare R2
+buckets, 7 elsewhere. The earlier "950 / 569" figures do not reconcile (they sum to 1,519) and could
+not be reproduced. Of those, the extracted corpus references 1,362 recordings (863 IDT, 492 R2 across
+five buckets, 7 other); the rest belong to non-song content. Some URLs repeat: 1,355 unique among the
+extracted recordings. A popular rebuild spends the R2 owner's egress budget without asking. Needs a
+position: mirror, self-host, ask, or at minimum attribute prominently.
+
+**OPEN #6 — User data.** **DECIDED for now:** everything is local to the device (the browser on the web). Follows, playlists,
+learned listening taste (`taste`, see "Listening model") and recents live in `localStorage` under one key, `acharyasongs.listener` (`ListenerProvider.tsx:20`), behind
+`packages/client/src/listener/ListenerProvider.tsx`; reader preferences are in `packages/client/src/reader/ReaderPrefsProvider.tsx` under `acharyasongs.reader`.
+Both go through the `KeyValueStore` interface (`packages/client/src/storage.ts`), which guards every read and write, since storage throws in private windows; the web's implementation is `apps/web/src/platform/webStorage.ts`. Stored JSON is treated as untrusted and each field is guarded on read (`persisted.ts`). No accounts, no sync, no backend.
+Revisit only if cross-device sync is wanted, in which case the original's Drive `appDataFolder`
+approach is the model to weigh.
+
+**OPEN #7 — Unmodelled content kinds.** *Still open.* Types cover `Song` only; slokas, prayers,
+pranama mantras and astakams have no representation, and the build brief lists them as out of scope.
+Partly a scoping question (§2) — decide what is in scope before adding types. Note the sloka and
+prayer translations are the Bhanu Swami ones covered by §4, so this is also a licensing decision.
+
+---
+
+## 6. Immediate next steps
+
+The original list (`git init`, implement the extractor, scaffold the web app) is done. What is
+genuinely open now:
+
+The web app is feature-complete, so the remaining work is decisions and follow-ups rather than features:
+
+1. **Licensing and permission (§4).** Ask Bhanu Swami Maharaj for AcharyaSongs' own permission if
+   sloka and prayer translations are ever wanted, and investigate where the bhajan translations came
+   from. The code is public as a snapshot in `dev-arctik/acharyasongs-app` and the working repo stays private; the first public APK release waits on this, because the APK carries the translations.
+2. **Audio hosting (OPEN #5).** Choose between mirroring, self-hosting, asking, or prominent
+   attribution before any public launch.
+3. **Content scope (OPEN #7).** Decide whether slokas, prayers, pranama mantras and astakams are in
+   scope at all.
+4. **Corpus distribution (OPEN #2).** Depends on 1; public-domain lyrics may be committable on their
+   own.
+5. **Parsing follow-ups (OPEN #1).** The dropped songbook refrains, the Prabhupada lecture transcripts shown as verse 1, the `1-abhinna-madana` cut-off and the duplicate "(7)" in `sri-gurv-astaka-9`.
+   Each needs the owner's approval of the rule before it is changed.
+6. **The Android app.** Test it on a real phone, then make the first release once the permissions are settled. Bundling everything but the recordings in the APK (69 MB) awaits the owner's confirmation.
+   Structure, build order, signing, releases and in-app updates are in [planning/mobile-app.md](planning/mobile-app.md).
+7. **SSR and discoverability,** only if the app goes public (see "Why not Next.js").
+
+## 7. Roadmap
+
+The web app (React + Vite) is built first.
+The Android app comes next, on Expo SDK 58, reusing `packages/core`, `packages/client` and `packages/tokens`.
+It is open source on GitHub, never on the Play Store, with a signed APK on each GitHub Release and an in-app update check ([plan](planning/mobile-app.md)).
+iPhone listeners use the web app, because iPhone apps cannot be installed or updated from GitHub.
+Nothing beyond that is decided.

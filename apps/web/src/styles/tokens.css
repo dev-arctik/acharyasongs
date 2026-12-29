@@ -1,0 +1,153 @@
+/* apps/web/src/styles/tokens.css
+   The only place raw values live. Layer 1 declares primitives (what a value IS); layer 2
+   declares semantics (what it MEANS). Components reference the semantic layer only.
+
+   Written in OKLCH rather than hex so the palette's logic is legible in the source: every
+   neutral shares one hue and a near-constant chroma, and only lightness moves. OKLCH is
+   perceptually uniform, so equal chroma reads as equal colourfulness across hues — which hex
+   cannot promise.
+
+   ── Why periwinkle and not saffron ────────────────────────────────────────────────────────
+   Saffron is the colour a devotional app is *expected* to be. Reaching for it is theming, not
+   designing: it states the subject rather than serving it, and it is the most statistically
+   obvious answer to "Hindu devotional app", which is exactly how an interface ends up looking
+   generated. A low-chroma periwinkle carries no such signalling, reads as contemplative and
+   nocturnal rather than ceremonial, and sits opposite the warm range of the generated cover art
+   so the accent never competes with the artwork it appears beside.
+
+   Chroma is held at 0.125 — desaturated per the dark-UI rule of thumb, and well short of the
+   range where a saturated hue vibrates against a dark surface. There is exactly ONE accent;
+   a dark interface gives every colour more weight, so a second would be one too many. */
+
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------- Layer 1 */
+/* Primitives. Never referenced from a component.
+   Neutrals carry a trace of blue (hue 268, chroma ~0.01) — enough that they read as considered
+   rather than as default grey, not enough to read as a colour. */
+:root {
+  --n-08: oklch(0.150 0.008 268);
+  --n-12: oklch(0.192 0.009 268);
+  --n-16: oklch(0.232 0.011 268);
+  --n-22: oklch(0.290 0.013 268);
+  --n-38: oklch(0.545 0.014 268);
+  --n-44: oklch(0.610 0.013 268);
+  --n-56: oklch(0.706 0.011 268);
+  --n-78: oklch(0.862 0.007 268);
+  --n-92: oklch(0.965 0.004 268);
+
+  --periwinkle:       oklch(0.745 0.125 279);
+  --periwinkle-light: oklch(0.820 0.110 279);
+  --ember:            oklch(0.700 0.150 22);
+}
+
+/* Day mode. Only the primitives change; every semantic token below follows automatically —
+   no JS, no class toggling inside components. Never pure white on pure black in either
+   direction: both extremes fatigue the eye over a long read. */
+:root[data-theme="day"] {
+  --n-08: oklch(0.985 0.003 268);
+  --n-12: oklch(1.000 0.000 268);
+  --n-16: oklch(0.962 0.005 268);
+  --n-22: oklch(0.930 0.008 268);
+  --n-38: oklch(0.640 0.012 268);
+  --n-44: oklch(0.545 0.016 268);
+  --n-56: oklch(0.520 0.016 268);
+  --n-78: oklch(0.380 0.014 268);
+  --n-92: oklch(0.240 0.012 268);
+
+  --periwinkle:       oklch(0.480 0.150 279);
+  --periwinkle-light: oklch(0.410 0.160 279);
+  --ember:            oklch(0.480 0.170 22);
+}
+
+/* ---------------------------------------------------------------- Layer 2 */
+/* Semantics. Named by role, never by appearance.
+   `static` emits every variable whether or not a utility consumes it — /ui-kit reads them
+   directly, and a token that vanishes because nothing uses it yet is a broken kit. */
+@theme static {
+  /* surfaces, in elevation order */
+  --color-canvas: var(--n-08);
+  --color-surface: var(--n-12);
+  --color-surface-raised: var(--n-16);
+  --color-surface-hover: var(--n-22);
+  --color-surface-accent: color-mix(in oklab, var(--periwinkle) 14%, var(--n-12));
+  --color-surface-danger: color-mix(in oklab, var(--ember) 16%, var(--n-12));
+
+  /* Text colours carry an -ink suffix because Tailwind derives `text-<name>` from BOTH the
+     --color-* and --text-* namespaces: --color-verse and --text-verse would generate the same
+     utility and silently fight.
+     Verified against --color-surface (dark / day): ink 16.6/16.5 · translation 12.1/10.1 ·
+     muted 7.0/5.5 · faint 4.9/5.0. All clear WCAG 1.4.3's 4.5:1 for body text. */
+  --color-ink: var(--n-92);
+  --color-verse-ink: var(--n-92);
+  --color-translation-ink: var(--n-78);
+  --color-muted: var(--n-56);
+  --color-faint: var(--n-44);
+  --color-on-accent: var(--n-08);
+
+  /* One accent. It marks the playing state and the primary action, and nothing else. */
+  --color-accent: var(--periwinkle);          /* 7.9 dark / 6.9 day on surface */
+  --color-accent-hover: var(--periwinkle-light);
+  --color-playing: var(--periwinkle);
+  --color-danger: var(--ember);               /* 6.5 / 7.2 */
+
+  /* Two border roles, because WCAG 1.4.11 applies to one of them and not the other.
+     --color-border is decorative (dividers, card edges) and may be subtle. Anything defining an
+     INTERACTIVE control's boundary must reach 3:1, so it uses --color-border-interactive:
+     3.7 dark / 3.4 day. */
+  --color-border: var(--n-16);
+  --color-border-strong: var(--n-22);
+  --color-border-interactive: var(--n-38);
+  --color-focus: var(--periwinkle-light);     /* 11.6 dark / 8.9 day on surface — WCAG 2.4.7 */
+
+  /* type: one sans for the app, one serif kept only for scripture */
+  --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-verse: "Noto Serif", "Charis SIL", "Gentium Plus", Georgia, serif;
+
+  /* Role scale. Steps widen toward the top so the element meant to lead sits 1.5-2 steps clear
+     of its context — a title that is only one step above its own subtitle does not lead. */
+  --text-hero: 2.5rem;
+  --text-hero--line-height: 1.06;
+  --text-hero--font-weight: 700;
+  --text-hero--letter-spacing: -0.02em;
+  --text-display: 1.75rem;
+  --text-display--line-height: 1.15;
+  --text-display--font-weight: 700;
+  --text-display--letter-spacing: -0.015em;
+  --text-h1: 1.375rem;
+  --text-h1--line-height: 1.25;
+  --text-h1--font-weight: 700;
+  --text-h1--letter-spacing: -0.01em;
+  --text-h2: 1.0625rem;
+  --text-h2--line-height: 1.3;
+  --text-h2--font-weight: 600;
+  --text-h3: 0.9375rem;
+  --text-h3--line-height: 1.35;
+  --text-h3--font-weight: 600;
+  --text-verse: 1.1875rem;
+  --text-verse--line-height: 1.75;      /* combining marks collide below 1.7 */
+  --text-translation: 1rem;
+  --text-translation--line-height: 1.7;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.55;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.4;
+  --text-overline: 0.6875rem;
+  --text-overline--line-height: 1.3;
+  --text-overline--letter-spacing: 0.06em;
+
+  --spacing: 0.25rem;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-pill: 999px;
+
+  --shadow-raised: 0 8px 24px oklch(0 0 0 / 0.5);
+  --shadow-overlay: 0 -8px 40px oklch(0 0 0 / 0.55);
+
+  /* 1.02 is the ceiling for a hover lift; past it the motion reads as cartoonish. Presses land
+     at 90ms, inside the 80-120ms window where a state change feels physical but not slow. */
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+}

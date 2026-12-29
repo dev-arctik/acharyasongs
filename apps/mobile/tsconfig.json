@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "jsx": "react-jsx", "noEmit": true, "types": ["react-native"] },
+  "include": ["app", "src", ".expo/types/**/*.ts", "expo-env.d.ts"]
+}

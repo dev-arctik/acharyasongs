@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "AcharyaSongs",
+    "slug": "acharyasongs",
+    "version": "0.1.1",
+    "scheme": "acharyasongs",
+    "platforms": [
+      "android"
+    ],
+    "orientation": "portrait",
+    "backgroundColor": "#060709",
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.acharyasongs.app",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-monochrome.png",
+        "backgroundColor": "#4a44a0"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true,
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "./plugins/withBundledCorpus",
+      "./plugins/withReleaseSigning"
+    ],
+    "extra": {
+      "releaseRepo": "dev-arctik/acharyasongs-app"
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

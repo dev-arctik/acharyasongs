@@ -1,0 +1,86 @@
+/* apps/web/src/styles/global.css
+   Base resets and the document-level type setup. Font families are declared here once;
+   a stack in JSX is a bug, because a mid-word fallback on diacritics is visible and ugly. */
+
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Indic scripts need more leading than Latin at the same size, and most systems ship a Noto
+   face for each. Declaring the family per script keeps a Bengali verse from falling back
+   mid-word to a face with no conjuncts. */
+:lang(bn) { font-family: "Noto Sans Bengali", var(--font-verse); line-height: 1.95; }
+:lang(hi), :lang(sa) { font-family: "Noto Sans Devanagari", var(--font-verse); line-height: 1.95; }
+:lang(or) { font-family: "Noto Sans Oriya", var(--font-verse); line-height: 1.95; }
+
+/* A visible, unambiguous focus ring — WCAG 2.4.7. Never removed without a replacement. */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* WCAG 2.4.11 — a focused control must not end up underneath the player bar or the tab bar.
+   This has to cover everything focusable, not just anchored elements: the first version only
+   set it on [id] and the reader toolbar chips were landing behind the bars. */
+:target,
+[id],
+a,
+button,
+input,
+select,
+textarea,
+[tabindex] {
+  /* 7.5rem clears the stacked sticky chrome at its deepest: the 56px top bar plus the 49px
+     letter row on the songs index. This wins over Tailwind's scroll-mt-* utilities, because
+     scroll-margin-block-start and scroll-margin-top are the same physical property and this
+     sheet loads later — so set the value here rather than per page, or it is silently ignored. */
+  scroll-margin-block: 7.5rem 9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Reader text scaling. The control sets --reader-scale on the container and these two rules
+   derive from the type-scale tokens, so a size change never means a font-size in JSX. */
+.reader {
+  --reader-scale: 1;
+  /* Unhyphenated Sanskrit compounds run past 40 letters and pushed phones into sideways scrolling.
+     `anywhere` breaks such a word only when it cannot fit, and always between grapheme clusters, so a combining mark stays on its letter. */
+  overflow-wrap: anywhere;
+}
+.reader .verse-text {
+  font-size: calc(var(--text-verse) * var(--reader-scale));
+  line-height: var(--text-verse--line-height);
+}
+.reader .translation-text {
+  font-size: calc(var(--text-translation) * var(--reader-scale));
+  line-height: var(--text-translation--line-height);
+}

@@ -1,0 +1,26 @@
+{
+  "name": "acharyasongs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Lyrics and recordings of the Gaudiya Vaishnava acaryas.",
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "extract": "pnpm --filter @acharyasongs/corpus extract",
+    "dev": "pnpm --filter @acharyasongs/web dev",
+    "build": "pnpm --filter @acharyasongs/web build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "lint:kit": "bash .claude/skills/acharyasongs-web/scripts/audit.sh"
+  },
+  "devDependencies": {
+    "pnpm": "^12.6.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "react-native-worklets": "0.13.3",
+      "react-native-reanimated": "4.7.1",
+      "react-native-gesture-handler": "~3.3.0",
+      "@react-native/metro-config": "0.88.2"
+    }
+  }
+}

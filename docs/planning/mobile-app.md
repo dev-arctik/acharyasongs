@@ -1,0 +1,278 @@
+<!-- docs/planning/mobile-app.md
+     Plan for the Android app: its structure and build order, and how it is released and updated through GitHub Releases.
+     The release and update design is adapted from dev-arctik/hundi; the open questions at the end block the first public release, not development. -->
+
+# Feature: Android app, released and updated through GitHub
+
+**Version:** v1.0
+**Status:** Draft
+**Type:** Feature Spec
+**Created:** 2026-12-29
+**Last Modified:** 2026-12-29
+
+---
+
+## Problem Statement
+
+AcharyaSongs needs an Android app that keeps playing with the screen off and keeps the lyrics readable offline.
+The app is open source on GitHub and never goes on the Play Store.
+Installed copies therefore have to find new versions themselves and install them over the old one without losing follows, likes or listening taste.
+
+## Goals and success criteria
+
+- Every version is a GitHub Release with a signed APK that downloads without a GitHub account.
+- An installed app notices a newer release and offers it.
+- Installing the new APK over the old one keeps all on-device data.
+- One command publishes a release and refuses to publish a wrong build.
+- Done means: install version N from GitHub, publish N+1, see the banner, download, install over N, and find the same follows, likes and taste.
+
+## Decisions (made by the owner)
+
+| Area | Decision |
+|---|---|
+| Distribution | Open source on GitHub, never the Play Store, one GitHub Release with a signed APK per version |
+| Model | The owner's public repo [dev-arctik/hundi](https://github.com/dev-arctik/hundi) |
+| Platform | Android only |
+| Stack | Expo SDK 58, Expo Router, expo-audio |
+| Shared code | `packages/core`, `packages/client`, `packages/tokens` |
+| Visibility | The code is published to [dev-arctik/acharyasongs-app](https://github.com/dev-arctik/acharyasongs-app) as a snapshot, the working repo `dev-arctik/acharyasongs` stays private, and no APK is public yet |
+| Attribution | The app and the README say it is inspired by Vaishnava Songs |
+
+iPhone apps cannot be installed or updated from GitHub the way Android apps can, so iPhone listeners use the web app.
+
+## Structure
+
+```
+apps/mobile/
+├── app/                 Expo Router screens, composition only
+├── assets/              app icon (a lotus drawn for this app) and the silent clip the player uses
+├── plugins/             what prebuild adds: the bundled corpus and release signing
+├── scripts/             pack-corpus.mjs, which gathers what a release APK carries
+└── src/
+    ├── components/      shared presentation
+    ├── features/        home, navigation, people, player, search, song, updates
+    ├── platform/        storage, audio, corpus source, installed version
+    └── theme/           current colours from packages/tokens
+```
+
+Logic stays in `packages/core` with tests, as for the web app.
+
+The tabs are Home, Songs, Search and Library.
+`app/(tabs)/(home,songs,search,library)/` holds the pages every tab can open: moods, singers, acaryas, songbooks, a song, and About with the credits.
+The full player and the Up next queue open above the tabs.
+The home page's rules are in `packages/core` (`home.ts`, `tiles.ts`, `credits.ts`) with `packages/client/src/browse/useHome.ts`, and the web's Home and Credits pages use them too.
+Both apps hide the 9 of 19 songbooks for which the source has no text (`booksWithSongs`).
+
+### What the phone implements
+
+| Interface | Defined in | Used by |
+|---|---|---|
+| `KeyValueStore` | `packages/client/src/storage.ts` | Listener state and reading preferences |
+| `AudioEngine` | `packages/client/src/player/audioEngine.ts` | `PlayerProvider` |
+| `NowPlayingControls` | `packages/client/src/player/audioEngine.ts` | Lock screen and headset buttons |
+
+`PlayerProvider` takes the engine and the controls as props, so queue, sleep timer and listen tracking behave the same as on the web (`apps/web/src/App.tsx:55` shows the web wiring).
+
+Two constraints shaped the phone side:
+
+- `KeyValueStore.getItem` is synchronous, so the phone storage behind it reads files synchronously (`src/platform/phoneStorage.ts`).
+- `NowPlayingControls` expects next and previous, and on Android `expo-audio` shows those only for its `AudioPlaylist`, not for a single `AudioPlayer`. The phone engine therefore keeps one playlist, with the song between two silent clips (`src/platform/phoneAudio.ts`).
+
+### Current state
+
+The app on the `feat/mobile-app` branch is functionally complete for a first test build, with package id `com.acharyasongs.app`.
+No public release has been made; test builds go to the private repo's Releases page as pre-releases.
+The owner created the signing key on 2026-12-29; it is kept outside the repo and backed up by the owner.
+
+It was tested on an emulator with a release-mode APK signed by the debug key, and not yet on a real phone:
+
+- It opens in about half a second.
+- Reading, search and pictures work in airplane mode, and playing a recording offline says "Couldn't load".
+- The lock-screen controls and picture work.
+- The update banner, Download, Skip and the manual check work against the releases of `dev-arctik/hundi` as a stand-in.
+The package id must not change after the first release, because Android treats a different id as a different app.
+
+## Content delivery
+
+Hundi ships no content, so this part has no model to copy.
+
+Everything except the recordings is inside the APK, covers included, so reading, search and pictures work offline.
+This was settled by building it, not by the owner, and **still awaits the owner's confirmation** because every update downloads all of it again.
+It replaces the earlier proposal to load covers from the public repo's GitHub Pages, so no Pages hosting and no separate cover address is needed.
+
+| Content | Where it lives |
+|---|---|
+| Song text, search indexes, portraits, theme art | Inside the APK |
+| Painted covers, resized from 768px to 640px (about 31 MB, from 118 MB) | Inside the APK |
+| Recordings | Always streamed |
+
+The arm64 release APK is 69 MB (Hundi's, without content, is 57 MB).
+
+How it works:
+
+- `apps/mobile/plugins/withBundledCorpus.js` runs `apps/mobile/scripts/pack-corpus.mjs` on every release build, which packs `packages/corpus/data/` into the gitignored `apps/mobile/.corpus/`.
+- `pnpm extract` must have run first, because `packages/corpus/data/` is gitignored.
+- The covers are resized with `sips`, which only macOS has, so a build elsewhere packs them at full size.
+- `apps/mobile/src/platform/corpusSource.ts` reads `asset:///corpus` in a release and the Metro server on the Mac in development.
+
+## Build order
+
+| Step | Scope | Proves |
+|---|---|---|
+| 1 | Song list and lyrics | Corpus loading on the phone, IAST and Bengali rendering, bundled JSON on Android |
+| 2 | Player | `AudioEngine`, `NowPlayingControls`, background playback |
+| 3 | Search and library | Search index load, `KeyValueStore` |
+| 4 | Home and Explore | Parity with the web rules in `packages/core` |
+| 5 | Updates and first release | Signing, update check, release script |
+
+The update check must be in the first published APK, because a build without it cannot tell its users about later versions.
+
+## Update check
+
+```
+  maintainer's Mac                      public repo                 phone
+  ────────────────                      ───────────                 ─────
+  release script                                            on start (max once per 24 h)
+    checks, build, verify  ──publish──>  Release vX.Y.Z  <──GET /releases/latest──
+                                          signed APK         newer? show banner
+                                                             Download opens browser
+                                                             Android installs over old app
+```
+
+GitHub's latest release is the update feed and the download host, so there is no server to run.
+
+### Rules
+
+- **FR-001:** On start, at most once per 24 hours, the app requests `https://api.github.com/repos/<owner>/<public repo>/releases/latest`.
+  The repository is `extra.releaseRepo` in `apps/mobile/app.json`, set to `dev-arctik/acharyasongs-app`, and while it is empty nothing is checked or offered.
+- **FR-002:** **Check for updates** runs the same check on demand and ignores the 24-hour limit.
+- **FR-003:** The `vX.Y.Z` tag is compared with the installed version.
+- **FR-004:** A newer version shows a banner with **Download** and **Skip this version**.
+- **FR-005:** A found release is stored, so the banner survives a restart, and is cleared once the installed version catches up.
+- **FR-006:** **Download** opens the APK in the browser, and Android installs it over the old one, keeping follows, likes and taste.
+- **FR-007:** Only links under `https://github.com/<owner>/<public repo>/releases/` are ever opened, including links read back from storage.
+- **FR-008:** The request is a plain `GET` that sends nothing about the user.
+- **FR-009:** Automatic checks that are offline or fail stay silent.
+
+The check needs no login, so it works only once the repo holding the releases is public.
+A private repo answers 404, which Hundi's code treats as "up to date", so a misconfigured release would look healthy.
+The first release must be tested from a phone.
+
+| Response | Result | Counts toward the 24 hours |
+|---|---|---|
+| Newer release | Available | Yes |
+| Same or older release, or 404 | Up to date | Yes |
+| 403 or 429 (rate limit) | Failed | Yes, to back off |
+| Timeout, offline, other error, unreadable JSON | Failed | No |
+
+### Where the code goes
+
+| Part | Location | Hundi source |
+|---|---|---|
+| Version comparison, release parsing, link checking, 24-hour rule | `packages/core`, with tests | `src/core/semver.ts`, `src/updates/releaseCheck.ts` |
+| Fetch with timeout, stored state, banner, manual check | `apps/mobile/src/features/updates/` (`updates.ts`, `UpdateBanner.tsx`, `UpdateCheck.tsx`) | `src/updates/useUpdateCheck.ts`, `src/components/UpdateBanner.tsx` |
+| Installed version and release repo | `apps/mobile/src/platform/appInfo.ts` | `src/updates/appVersion.ts` |
+
+Stored state holds the last check time, the found release and the skipped version, and is checked field by field on read like `packages/core/src/persisted.ts`.
+
+## Signing
+
+- The app gets its own keystore, created by the owner and kept outside the repo.
+- Its path and passwords go in `~/.gradle/gradle.properties`, for example as `ACHARYASONGS_UPLOAD_STORE_FILE`, `ACHARYASONGS_UPLOAD_STORE_PASSWORD`, `ACHARYASONGS_UPLOAD_KEY_ALIAS` and `ACHARYASONGS_UPLOAD_KEY_PASSWORD`.
+- `apps/mobile/plugins/withReleaseSigning.js` adds the signing config, because `android/` is generated by prebuild.
+- Release builds never fall back to the debug key.
+- Losing the keystore or its password means nobody can update without uninstalling, so back both up before the first release.
+- Every build handed to another person is signed with this key, because switching keys later forces an uninstall.
+
+## Release script
+
+`scripts/release.sh`, in the style of Hundi's, takes a release notes file.
+The version and `versionCode` in `apps/mobile/app.json` are bumped together in one commit before it runs.
+The runbook is in [apps/mobile/README.md](../../apps/mobile/README.md#release-it).
+
+1. Stop unless the branch is `main`, the tree is clean, `extra.releaseRepo` is set and the certificate fingerprint is filled in.
+2. Stop unless the version is newer than the latest release and the tag is unused.
+3. Run `pnpm typecheck`, `pnpm test` and `pnpm lint:kit`.
+4. Stop unless the corpus has been extracted, then run `expo prebuild`.
+5. Build an `arm64-v8a` release APK, which packs the corpus.
+6. Verify the APK: a valid signature matching the pinned certificate fingerprint and not the debug key, the expected version and `versionCode`, only `arm64-v8a` libraries, and every song present.
+7. Push `main` and publish the public snapshot.
+8. Create the GitHub Release with the APK, the notes and SHA-256 checksums.
+
+`--dry-run` stops before anything is pushed or published.
+The signing key's public fingerprint is pinned as `EXPECTED_CERT_SHA256` in the script.
+The script also refuses a `versionCode` that is not higher than the released one, read from the public repo at the latest tag.
+The arm64-only build does not install on 32-bit phones, and the release notes say so.
+
+Every release in the public repo carries an APK, because `/releases/latest` is what the app reads.
+
+## Private repo and public snapshot
+
+Development stays in this private repo.
+A separate public repo receives a snapshot of the committed tree without the private history, which `scripts/publish-public.sh` does as Hundi's does: one commit per release, authored with a GitHub noreply address, with the paths in `.publicignore` left out.
+
+An audit of this repo gives the reasons:
+
+| Finding | Handling |
+|---|---|
+| Personal email addresses are in the commit history | The history is never published |
+| 38 of 50 portraits are used with attribution only, without a licence | Left out of the public repo, found from `singers.ts` by the script; the apps show initials there |
+| Tracked `playwright-screenshots/` files show lyrics and photos | Listed in `.publicignore` |
+| Short translation phrases appear in `packages/core/src/themes.test.ts`, `docs/overview.md` and some cover briefs | The cover briefs (`packages/corpus/covers/briefs`) are left out and the phrase in the test file is reworded; the overview is included |
+
+The painted covers, the code, the docs and the MIT licence are included.
+`docs/planning/singer-photo-worklist.json` is also left out.
+
+The extract reads `packages/corpus/singers/`, so a snapshot without portraits must still let `pnpm extract` run.
+
+## Testing
+
+- [ ] Unit: version comparison, including the `v` prefix and pre-release tags.
+- [ ] Unit: release parsing with a draft, a pre-release, no APK and malformed JSON.
+- [ ] Unit: link checking against other hosts, other repos, `http`, ports, usernames and encoded `..`.
+- [ ] Unit: the 24-hour rule, including a clock moved backwards.
+- [ ] Device: offline start stays silent and reading works.
+- [ ] Device: skip a version, then see a newer one.
+- [ ] Device: install N+1 over N and confirm follows, likes and taste survive.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Lost keystore | Offline backup before the first release |
+| Stored data becomes unreadable after an update | Only add fields, and keep the `persisted.ts` guards tolerant of old shapes |
+| A bad release | Android refuses a lower `versionCode`, so fix forward with a new release |
+| Google developer verification | See below |
+
+Google's [developer verification](https://developer.android.com/developer-verification) does not affect APKs installed from GitHub today: since 30 September 2026 it covers only installs from participating stores in Brazil, Indonesia, Singapore and Thailand.
+Google says it will cover all apps on certified Android devices in 2027, without a date for each country.
+From then the owner has these choices, as described in Google's [FAQ](https://developer.android.com/developer-verification/guides/faq) and checked on 2026-12-29:
+
+| Choice | Cost to the owner | What listeners do |
+|---|---|---|
+| Full distribution account, with the package name and signing certificate registered | $25 and identity verification | Install as they do today |
+| Limited distribution account | Free, no government ID, at most 50 devices | Approve the app on their device first |
+| Stay unregistered | None | Turn on Android's advanced flow once, which includes a one-day wait. Without it, updates fail too |
+
+The full account is the only choice that keeps installs and updates simple for a public audience.
+Registration needs the signing key, which is one more reason never to lose it.
+
+## Open questions
+
+These block the first public release, not development.
+
+- [ ] **Permission for the translations.** An APK containing them is redistribution, and no permission exists ([overview §4](../overview.md#4-corpus-provenance-and-licensing)).
+- [ ] **Audio hosting.** Every recording is hotlinked from other people's hosts ([overview OPEN #5](../overview.md#5-open-questions)).
+- [x] **The public repo's name.** `dev-arctik/acharyasongs-app`.
+- [ ] **Portraits.** The 38 unlicensed portraits are left out of the public repo; do they ship in the APK?
+- [ ] **Content delivery.** Is bundling everything but the recordings accepted, given that each update downloads it all again?
+- [x] **Signing key backup.** The owner confirmed on 2026-12-29 that the key and its password are backed up.
+  A copy must also live off the build machine.
+- [ ] **Going public.** The owner has decided to publish the code.
+  A public APK is still open, because it carries the translations and no permission exists.
+- [ ] **Developer verification.** Not needed for the first release. Will the owner register a full account before the rules reach the listeners' countries in 2027?
+
+## References
+
+- Hundi: `scripts/release.sh`, `scripts/publish-public.sh`, `hundi-reactnative/plugins/withReleaseSigning.js`, `hundi-reactnative/src/updates/`, `docs/deployment/tester-apk-build.md`
+- [docs/overview.md](../overview.md)
