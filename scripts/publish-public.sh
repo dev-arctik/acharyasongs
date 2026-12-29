@@ -34,16 +34,6 @@ while IFS= read -r path; do
   git rm -rqf --ignore-unmatch -- "$path" >/dev/null
 done < .publicignore
 
-# A photograph used with thanks but without a licence can appear in the app, where it is credited, but is not ours to offer for reuse here. The apps show initials instead.
-UNLICENSED="$(node -e '
-  const text = require("fs").readFileSync("packages/corpus/src/singers.ts", "utf8");
-  for (const singer of text.split(/^  \{$/m).slice(1)) {
-    const photo = /photoUrl: "\/([^"]+)"/.exec(singer);
-    if (photo && !/status: "licensed"/.test(singer) && /status: "attributed"|license: "Used with attribution"/.test(singer)) console.log("packages/corpus/" + photo[1]);
-  }')"
-[[ -n "$UNLICENSED" ]] || { echo "Found no unlicensed photographs in singers.ts, which means its format changed. Stopping." >&2; exit 1; }
-while IFS= read -r path; do git rm -qf -- "$path" >/dev/null; done <<< "$UNLICENSED"
-
 # The songs are licensed to their source and are never tracked; this makes sure of it before anything is published.
 if git ls-files --error-unmatch packages/corpus/data >/dev/null 2>&1; then
   echo "Corpus text is tracked by git and would be published. Stopping." >&2

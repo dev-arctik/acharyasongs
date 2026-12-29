@@ -685,7 +685,7 @@ async function main(): Promise<void> {
       .slice(0, n)
       .map(([name, count]) => ({ name, count }));
 
-  // The public repository leaves out the photographs that have no licence. Naming a missing file would show a broken picture and credit one that is not there; without it the apps show initials.
+  // A photograph may be taken down on request. Naming a missing file would show a broken picture and credit one that is not there; without it the apps show initials.
   const withExistingPhoto = <T extends { photoUrl?: string; photoCredit?: unknown }>(person: T): T =>
     person.photoUrl && !existsSync(join(PKG, person.photoUrl)) ? { ...person, photoUrl: undefined, photoCredit: undefined } : person;
 

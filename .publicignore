@@ -1,5 +1,4 @@
 # Paths left out of the public repository by scripts/publish-public.sh, one per line.
-# The script also leaves out singer photographs that have no licence, which it reads from packages/corpus/src/singers.ts.
 # This file itself and the release scripts stay public: they hold no secrets, and they show how a release is made.
 docs/planning/singer-photo-worklist.json
 # Prompts for the covers. Many quote lines of the translations.

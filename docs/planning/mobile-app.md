@@ -216,7 +216,7 @@ An audit of this repo gives the reasons:
 | Finding | Handling |
 |---|---|
 | Personal email addresses are in the commit history | The history is never published |
-| 38 of 50 portraits are used with attribution only, without a licence | Left out of the public repo, found from `singers.ts` by the script; the apps show initials there |
+| 38 of 50 portraits are used with attribution only, without a licence | No licence exists for them; by the owner's decision they are published, each with its credit, and the credits page promises to take any down on request |
 | Tracked `playwright-screenshots/` files show lyrics and photos | Listed in `.publicignore` |
 | Short translation phrases appear in `packages/core/src/themes.test.ts`, `docs/overview.md` and some cover briefs | The cover briefs (`packages/corpus/covers/briefs`) are left out and the phrase in the test file is reworded; the overview is included |
 
@@ -264,12 +264,12 @@ These block the first public release, not development.
 - [ ] **Permission for the translations.** An APK containing them is redistribution, and no permission exists ([overview §4](../overview.md#4-corpus-provenance-and-licensing)).
 - [ ] **Audio hosting.** Every recording is hotlinked from other people's hosts ([overview OPEN #5](../overview.md#5-open-questions)).
 - [x] **The public repo's name.** `dev-arctik/acharyasongs-app`.
-- [ ] **Portraits.** The 38 unlicensed portraits are left out of the public repo; do they ship in the APK?
+- [x] **Portraits.** By the owner's decision, the 38 portraits that have no licence ship, each with its credit.
 - [ ] **Content delivery.** Is bundling everything but the recordings accepted, given that each update downloads it all again?
 - [x] **Signing key backup.** The owner confirmed on 2026-12-29 that the key and its password are backed up.
   A copy must also live off the build machine.
-- [ ] **Going public.** The owner has decided to publish the code.
-  A public APK is still open, because it carries the translations and no permission exists.
+- [ ] **Going public.** The code was published on 2026-12-29.
+  Only the APK is still open, because it carries the translations and no permission exists.
 - [ ] **Developer verification.** Not needed for the first release. Will the owner register a full account before the rules reach the listeners' countries in 2027?
 
 ## References

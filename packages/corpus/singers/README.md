@@ -23,6 +23,11 @@ Photographs you have the right to publish: an official portrait from the singer'
 organisation, something supplied by them, or an image under a licence that permits this use.
 Most of these are living devotees, and a picture of someone is theirs.
 
+## Reusing these photographs
+
+The repository's MIT licence does not cover them. `packages/corpus/src/singers.ts` names the source of each one.
+Those marked `Used with attribution` have no licence: they appear here with thanks to their source, and any of them will be taken down on request.
+
 ## What does not
 
 Generated likenesses. A synthetic portrait published under a real person's name is a fake
