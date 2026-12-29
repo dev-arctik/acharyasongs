@@ -1,0 +1,23 @@
+// apps/mobile/modules/app-installer/android/build.gradle
+// Builds the app's own small native module that opens Android's Update screen. Expo finds it by itself because it is under apps/mobile/modules.
+
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.acharyasongs.installer'
+version = '1.0.0'
+
+android {
+  namespace 'com.acharyasongs.installer'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // FileProvider. The same version the Expo modules use, so it adds nothing to the app.
+  implementation 'androidx.core:core-ktx:1.15.0'
+}

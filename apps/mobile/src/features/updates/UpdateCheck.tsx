@@ -8,13 +8,12 @@ import type { CheckResult } from "@acharyasongs/core";
 import { space } from "@acharyasongs/tokens";
 
 import AppText from "../../components/AppText";
-import Button from "../../components/Button";
 import Chip from "../../components/Chip";
 import { APP_VERSION, RELEASE_REPO } from "../../platform/appInfo";
-import { checkForUpdate, downloadUpdate } from "./updates";
+import UpdateAction from "./UpdateAction";
+import { checkForUpdate } from "./updates";
 
-const ANSWER: Record<CheckResult["kind"], string> = {
-  available: "A newer version is out.",
+const ANSWER: Record<Exclude<CheckResult["kind"], "available">, string> = {
   "up-to-date": "You have the latest version.",
   failed: "Could not check. Try again in a while.",
 };
@@ -36,9 +35,9 @@ function UpdateCheck() {
         <>
           <View style={styles.row}>
             <Chip label={checking ? "Checking…" : "Check for updates"} selected={false} disabled={checking} onPress={() => void check()} />
-            {result?.kind === "available" && <Button label={`Download ${result.release.version}`} onPress={() => downloadUpdate(result.release)} />}
           </View>
-          {result && !checking && <AppText tone="muted" accessibilityLiveRegion="polite">{ANSWER[result.kind]}</AppText>}
+          {result && !checking && <AppText tone="muted" accessibilityLiveRegion="polite">{result.kind === "available" ? `Version ${result.release.version} is out.` : ANSWER[result.kind]}</AppText>}
+          {result?.kind === "available" && !checking && <UpdateAction release={result.release} />}
         </>
       )}
     </View>
